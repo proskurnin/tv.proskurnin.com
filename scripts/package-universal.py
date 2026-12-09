@@ -32,7 +32,7 @@ def main():
         run([java/'java','-cp',tmp,'local.proskurnin.preview.BannerShineStateTest'])
         run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/CurrencyConfig.java',ROOT/'tests/CurrencyConfigTest.java'])
         run([java/'java','-cp',tmp,'local.proskurnin.preview.CurrencyConfigTest'])
-        run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/BackgroundConfig.java',ROOT/'tests/BackgroundConfigTest.java'])
+        run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/BackgroundConfig.java',ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/WallpaperSeries.java',ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/WallpaperFiles.java',ROOT/'tests/BackgroundConfigTest.java'])
         run([java/'java','-cp',tmp,'local.proskurnin.preview.BackgroundConfigTest'])
         run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/StartupLoadPlan.java',ROOT/'tests/StartupLoadPlanTest.java'])
         run([java/'java','-cp',tmp,'local.proskurnin.preview.StartupLoadPlanTest'])

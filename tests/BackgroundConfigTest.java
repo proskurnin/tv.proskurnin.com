@@ -2,7 +2,7 @@ package local.proskurnin.preview;
 public final class BackgroundConfigTest {
  static void eq(Object a,Object b){if(!a.equals(b))throw new AssertionError(a+" != "+b);}
  static void check(boolean b){if(!b)throw new AssertionError();}
- public static void main(String[] args){
+ public static void main(String[] args) throws Exception {
   int[] normal={6,11,17,22};
   for(int h=0;h<24;h++)eq(BackgroundConfig.period(h,"auto",normal),h<6||h>=22?"night":h<11?"morning":h<17?"day":"evening");
   int[] custom={0,8,16,23};eq(BackgroundConfig.period(0,"auto",custom),"morning");eq(BackgroundConfig.period(7,"auto",custom),"morning");eq(BackgroundConfig.period(8,"auto",custom),"day");eq(BackgroundConfig.period(16,"auto",custom),"evening");eq(BackgroundConfig.period(23,"auto",custom),"night");
@@ -18,6 +18,26 @@ public final class BackgroundConfigTest {
   eq(BackgroundConfig.frame(10,"evening"),"18.jpg");eq(BackgroundConfig.frame(12,"night"),"00.jpg");
   eq(BackgroundConfig.pack("twohour"),"twohour");
   eq(BackgroundConfig.localFramePath("big-sur",0),"local-twohour/big-sur/00.jpg");eq(BackgroundConfig.localFramePath("golden-gate",13),"local-twohour/golden-gate/12.jpg");eq(BackgroundConfig.localFramePath("../../private",23),"local-twohour/big-sur/22.jpg");
+  for(WallpaperSeries entry:WallpaperSeries.values()){
+   eq(BackgroundConfig.localFramePath(entry.id,2),"local-twohour/"+entry.id+"/02.jpg");
+  }
+  java.io.File root=java.nio.file.Files.createTempDirectory("wallpaper-test").toFile();
+  try{
+   for(int hour=0;hour<24;hour+=2)
+    java.nio.file.Files.write(new java.io.File(root,BackgroundConfig.twoHourFrame(hour)).toPath(),new byte[120]);
+   check(WallpaperFiles.complete(WallpaperFiles.directory(root,WallpaperSeries.BIG_SUR)));
+   check(!WallpaperFiles.complete(WallpaperFiles.directory(root,WallpaperSeries.GOLDEN_GATE)));
+   java.nio.file.Path other=new java.io.File(root,"notes.txt").toPath();
+   java.nio.file.Files.write(other,new byte[]{1});
+   WallpaperFiles.removeFrames(root);
+   check(!WallpaperFiles.complete(root));check(java.nio.file.Files.exists(other));
+   java.nio.file.Files.delete(other);
+   java.io.File archive=new java.io.File(root,"sample.zip");
+   try{
+    WallpaperFiles.copyArchive(new java.io.ByteArrayInputStream(new byte[20]),archive,WallpaperSeries.EARTH,text->{});
+    throw new AssertionError("Incomplete download accepted");
+   }catch(java.io.IOException expected){}finally{java.nio.file.Files.deleteIfExists(archive.toPath());}
+  }finally{WallpaperFiles.removeFrames(root);java.nio.file.Files.delete(root.toPath());}
   System.out.println("Background schedule: boundaries, fixed modes, invalid preferences, safe asset paths OK");
  }
 }

@@ -352,6 +352,37 @@
       "masks": []
     },
     {
+      "id": "wallpaper-series",
+      "priority": "P3",
+      "kind": "tv",
+      "title": "Каталог двухчасовых фотосерий",
+      "steps": [
+        "HOME",
+        "UP",
+        "RIGHT",
+        "RIGHT",
+        "RIGHT",
+        "RIGHT",
+        "RIGHT",
+        "RIGHT",
+        "OK",
+        "OPEN_BACKGROUND",
+        "DOWN",
+        "OK",
+        "DOWN",
+        "DOWN",
+        "DOWN",
+        "OK"
+      ],
+      "expected": [
+        "Golden Gate",
+        "Monterey Bay",
+        "Earth from ISS"
+      ],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "settings-background-sea",
       "priority": "P3",
       "kind": "tv",
