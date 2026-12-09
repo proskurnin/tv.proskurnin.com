@@ -80,6 +80,9 @@ def canonical(url,provider):
 def same_title(found,body):
  f=normalize(found);names={normalize(body['title']),normalize(body['original_title'])}-{''}
  return bool(f) and any(f==n or (min(len(f),len(n))>=4 and (f in n or n in f)) for n in names)
+def year_close(found,expected):
+ try:return abs(int(str(found)[:4])-int(expected))<=1
+ except (ValueError,TypeError):return False
 def card_ok(card,body):
  """Model-reported title/year must agree with the film (year ±1: services date by RU release)."""
  try:year_ok=abs(int(card['year'][:4])-int(body['year']))<=1
@@ -110,7 +113,8 @@ def page_verdict(body,html):
   if 'VideoObject' in kinds and ivi_heading and normalize(str(value.get('name',''))) in {normalize(body['title']),normalize(body['original_title'])}:return True
   if 'Movie' in kinds:
    names=[value.get('name',''),value.get('alternateName','')];year=str(value.get('datePublished',''))[:4]
-   if year==body['year'] and any(isinstance(n,str) and normalize(n) in {normalize(body['title']),normalize(body['original_title'])} for n in names):return True
+   # «Начало (2010)» and the Russian release year (±1) are the same film.
+   if year_close(year,body['year']) and any(isinstance(n,str) and same_title(n,body) for n in names):return True
   return any(walk(v,depth+1) for v in value.values() if isinstance(v,(dict,list)))
  other=False
  def movie_seen(value,depth=0):
@@ -118,7 +122,9 @@ def page_verdict(body,html):
   if isinstance(value,list):return any(movie_seen(v,depth+1) for v in value)
   if not isinstance(value,dict):return False
   kind=value.get('@type');kinds=kind if isinstance(kind,list) else [kind]
-  return 'Movie' in kinds or any(movie_seen(v,depth+1) for v in value.values() if isinstance(v,(dict,list)))
+  # Only a clearly different film rejects the card; a nameless or year-only mismatch stays "unverified".
+  if 'Movie' in kinds and isinstance(value.get('name'),str) and value['name'].strip() and not same_title(value['name'],body) and not same_title(str(value.get('alternateName') or ''),body):return True
+  return any(movie_seen(v,depth+1) for v in value.values() if isinstance(v,(dict,list)))
  for block in parser.blocks:
   try:
    data=json.loads(block)

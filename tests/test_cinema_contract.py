@@ -103,4 +103,56 @@ class WorkerSingleLookupTest(unittest.TestCase):
   self.assertEqual((out['kion']['found'],out['kion']['verified']),(True,True))
   for p in ('ivi','wink','kinopoisk','premier','zona'):self.assertFalse(out[p]['found'],p)
 
+class RobustnessTest(unittest.TestCase):
+ def test_outage_is_not_repeated_for_every_cinema(self):
+  import tempfile,threading,us_api_worker as w
+  calls=[]
+  def fail(url,h,data=None,timeout=25):calls.append(1);raise w.ApiError('provider_unavailable')
+  old=w.request_json;w.request_json=fail
+  try:
+   with tempfile.TemporaryDirectory() as d:
+    k=w.Worker({'openai_api_key':'k'},w.Path(d));errors=[]
+    def ask(p):
+     try:k.cinema(dict(id=1,title='Начало',original_title='Inception',year='2010',provider=p))
+     except w.ApiError as e:errors.append(e.code)
+    ts=[threading.Thread(target=ask,args=(p,)) for p in ('kinopoisk','ivi','okko','premier','zona','kion','wink')]
+    [t.start() for t in ts];[t.join() for t in ts]
+  finally:w.request_json=old
+  self.assertEqual(len(calls),1);self.assertEqual(errors,['provider_unavailable']*7)
+ def test_page_title_variants_and_release_year(self):
+  from cinema_contract import page_verdict
+  import json
+  page=lambda d:'<script type="application/ld+json">'+json.dumps(d)+'</script>'
+  b=dict(title='Начало',original_title='Inception',year='2010',provider='kion')
+  self.assertIs(page_verdict(b,page({'@type':'Movie','name':'Начало (2010)','datePublished':'2010-07-22'})),True)
+  self.assertIs(page_verdict(b,page({'@type':'Movie','name':'Начало','datePublished':'2011'})),True)
+  self.assertIsNone(page_verdict(b,page({'@type':'Movie','name':'Начало','datePublished':'2018'})))
+  self.assertIs(page_verdict(b,page({'@type':'Movie','name':'Довод','datePublished':'2020'})),False)
+
+class LongMemoryTest(unittest.TestCase):
+ def test_results_survive_restart_and_expire(self):
+  import tempfile,json,us_api_worker as w
+  calls=[]
+  cards=[dict(provider='okko',url='https://okko.tv/movie/inception',title='Начало',year='2010')]
+  def fake(url,h,data=None,timeout=25):calls.append(1);return {'status':'completed','output':[{'content':[{'type':'output_text','text':json.dumps({'cards':cards})}]}]}
+  class Opener:
+   def open(s,req,timeout):raise OSError('403')
+  old=w.request_json,w.urllib.request.build_opener,w.time.time
+  w.request_json=fake;w.urllib.request.build_opener=lambda *a:Opener()
+  body=dict(id=27205,title='Начало',original_title='Inception',year='2010',provider='okko')
+  try:
+   with tempfile.TemporaryDirectory() as d:
+    w.time.time=lambda:1_000_000.0
+    self.assertTrue(w.Worker({'openai_api_key':'k'},w.Path(d)).cinema(body)['found'])
+    w.time.time=lambda:1_000_000.0+300*86400   # new process, 300 days later
+    r=w.Worker({'openai_api_key':'k'},w.Path(d)).cinema(dict(body,title='Начало (новый перевод)'))
+    self.assertEqual((len(calls),r['found'],r['checked_at']),(1,True,1_000_000))
+    w.time.time=lambda:1_000_000.0+366*86400
+    w.Worker({'openai_api_key':'k'},w.Path(d)).cinema(body);self.assertEqual(len(calls),2)
+    cards.clear();w.time.time=lambda:1_000_000.0+800*86400
+    k=w.Worker({'openai_api_key':'k'},w.Path(d));self.assertFalse(k.cinema(body)['found'])
+    w.time.time=lambda:1_000_000.0+850*86400;k.cinema(body);self.assertEqual(len(calls),3)
+    w.time.time=lambda:1_000_000.0+861*86400;k.cinema(body);self.assertEqual(len(calls),4)
+  finally:w.request_json,w.urllib.request.build_opener,w.time.time=old
+
 if __name__=='__main__':unittest.main()

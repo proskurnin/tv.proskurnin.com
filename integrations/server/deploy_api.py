@@ -133,7 +133,7 @@ WantedBy=multi-user.target
     snippet=''
     for path,zone in [('youtube/channel','proskurnin_yt'),('ai/movies','proskurnin_ai'),('ai/chat','proskurnin_ai'),('ai/cinema','proskurnin_cinema'),('ai/speech','proskurnin_ai'),('ai/transcribe','proskurnin_ai')]:
         snippet+='''location = /tv-api/v1/'''+path+''' {
-    limit_req zone='''+zone+''' burst=3 nodelay;
+    limit_req zone='''+zone+''' burst='''+('12' if zone=='proskurnin_cinema' else '3')+''' nodelay;
     limit_req_status 429;
     client_max_body_size '''+('1m' if path=='ai/transcribe' else '96k' if path=='ai/movies' else '32k')+''';
     proxy_pass http://127.0.0.1:18788;
