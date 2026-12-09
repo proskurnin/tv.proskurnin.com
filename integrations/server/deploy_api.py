@@ -129,9 +129,9 @@ TasksMax=32
 [Install]
 WantedBy=multi-user.target
 ''')
-    put(RU,'/etc/nginx/conf.d/proskurnin-api-limits.conf','limit_req_zone $binary_remote_addr zone=proskurnin_yt:1m rate=30r/m;\nlimit_req_zone $binary_remote_addr zone=proskurnin_ai:1m rate=6r/m;\nlimit_req_zone $binary_remote_addr zone=proskurnin_tmdb:1m rate=120r/m;\n')
+    put(RU,'/etc/nginx/conf.d/proskurnin-api-limits.conf','limit_req_zone $binary_remote_addr zone=proskurnin_yt:1m rate=30r/m;\nlimit_req_zone $binary_remote_addr zone=proskurnin_ai:1m rate=6r/m;\nlimit_req_zone $binary_remote_addr zone=proskurnin_cinema:1m rate=60r/m;\nlimit_req_zone $binary_remote_addr zone=proskurnin_tmdb:1m rate=120r/m;\n')
     snippet=''
-    for path,zone in [('youtube/channel','proskurnin_yt'),('ai/movies','proskurnin_ai'),('ai/chat','proskurnin_ai'),('ai/cinema','proskurnin_ai'),('ai/speech','proskurnin_ai'),('ai/transcribe','proskurnin_ai')]:
+    for path,zone in [('youtube/channel','proskurnin_yt'),('ai/movies','proskurnin_ai'),('ai/chat','proskurnin_ai'),('ai/cinema','proskurnin_cinema'),('ai/speech','proskurnin_ai'),('ai/transcribe','proskurnin_ai')]:
         snippet+='''location = /tv-api/v1/'''+path+''' {
     limit_req zone='''+zone+''' burst=3 nodelay;
     limit_req_status 429;
