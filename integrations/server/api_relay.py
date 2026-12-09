@@ -17,11 +17,15 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self,status,data):
         body=json.dumps(data,ensure_ascii=False).encode();self.send_response(status)
         self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Content-Length',str(len(body)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)
+    def rejected(self,device_id,status,reason):
+        # Requests stopped before the worker were invisible in the journal (09.12: TV AI «no answer»).
+        # Only the route and reason are logged: never the body, query or Authorization.
+        print(json.dumps({'device_id':device_id or 'unknown','api':urllib.parse.urlsplit(self.path).path[:80],'status':status,'error':reason,'length':self.headers.get('Content-Length','0')[:8]}),flush=True)
     def dispatch(self,method):
         auth=self.headers.get('Authorization','')
         device_id=identify(auth,self.server.config['device_auth_sha256'],self.server.config.get('device_auth_hashes',{}))
         if device_id is None:
-            self.reply(401,{'error':'unauthorized'});return
+            self.reply(401,{'error':'unauthorized'});self.rejected(None,401,'unauthorized');return
         u=urllib.parse.urlsplit(self.path);body=None
         if method=='GET' and u.path=='/tv-api/v1/network/speed':
             if u.query:self.reply(400,{'error':'invalid_parameters'})
@@ -52,7 +56,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         allowed={('POST','/tv-api/v1/ai/cinema'):'/v1/ai/cinema',('POST','/tv-api/v1/ai/transcribe'):'/v1/ai/transcribe',('GET','/tv-api/v1/youtube/channel'):'/v1/youtube/channel',('POST','/tv-api/v1/ai/movies'):'/v1/ai/movies',('POST','/tv-api/v1/ai/chat'):'/v1/ai/chat',('POST','/tv-api/v1/ai/speech'):'/v1/ai/speech'}
         path=allowed.get((method,u.path))
-        if path is None:self.reply(404,{'error':'unknown_api'});return
+        if path is None:self.reply(404,{'error':'unknown_api'});self.rejected(device_id,404,'unknown_api');return
         try:
             if method=='GET':
                 q=urllib.parse.parse_qs(u.query,strict_parsing=True)
@@ -71,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif path.endswith('/cinema'):validate_cinema(data)
                 else:validate_movies(data)
                 body=json.dumps(data).encode()
-        except (ValueError,TypeError):self.reply(400,{'error':'invalid_parameters'});return
+        except (ValueError,TypeError):self.reply(400,{'error':'invalid_parameters'});self.rejected(device_id,400,'invalid_parameters');return
         start=time.monotonic();status=503;result={'error':'us_worker_unavailable'}
         try:
             request=urllib.request.Request('http://127.0.0.1:18888'+path,data=body,headers={'Authorization':self.server.config['relay_authorization'],'Content-Type':'application/json'},method=method)
