@@ -19,6 +19,8 @@
     ]
   },
   "syntheticInputs": {
+    "movie_inception": "Начало",
+    "movie_inception_original": "Inception",
     "movie_space": "семейный фильм про космос",
     "assistant_evening": "Что посмотреть вечером всей семьёй?",
     "remote_voice_space": "Найди семейный фильм про космос",
@@ -432,11 +434,12 @@
       "id": "movie-services",
       "priority": "P3",
       "kind": "owner",
-      "title": "Все восемь кинотеатров — синтетический запрос movie_back_to_future",
+      "title": "«Начало» (2010) — восемь кинотеатров и пометки проверки",
       "steps": [],
       "expected": [],
       "forbidden": [],
-      "masks": []
+      "masks": [],
+      "input": "movie_inception"
     },
     {
       "id": "task-switcher",
