@@ -79,7 +79,7 @@ MOVIE_SCHEMA=PICK_SCHEMA
 class Worker:
     def __init__(self, config, directory):
         self.config=config;self.directory=Path(directory);self.directory.mkdir(parents=True,exist_ok=True)
-        self.youtube_lock=threading.Lock();self.ai_lock=threading.Lock();self.budget_lock=threading.Lock();self.cinema_slots=threading.Semaphore(3);self.cinema_films={};self.speech_lock=threading.Lock();self.speech_items={}
+        self.youtube_lock=threading.Lock();self.ai_lock=threading.Lock();self.budget_lock=threading.Lock();self.cinema_slots=threading.Semaphore(3);self.cinema_films={};self.cinema_failed={};self.speech_lock=threading.Lock();self.speech_items={}
     def youtube_trend(self,data,now):
         path=self.directory/'youtube-days.json'
         try:days=json.loads(path.read_text())
@@ -181,15 +181,23 @@ class Worker:
                 if 0<=now-saved['at']<86400:cards=saved['cards']
                 else:raise ValueError
             except (OSError,ValueError,KeyError):
-                with self.cinema_slots:cards=self.cinema_lookup(film,now)
+                # A failed lookup (OpenAI down, daily limit) is remembered for 2 min: the other
+                # 6 cinema requests of the same card must not repeat it one after another.
+                failed=self.cinema_failed.get(key)
+                if failed and 0<=now-failed[0]<120:raise ApiError(failed[1])
+                try:
+                    with self.cinema_slots:cards=self.cinema_lookup(film,now)
+                except ApiError as e:
+                    self.cinema_failed[key]=(now,e.code);raise
+                self.cinema_failed.pop(key,None)
                 atomic(path,{'at':now,'cards':cards})
                 with self.budget_lock:
                     try:
-                        for stale in sorted(self.directory.glob('cinema-*.json'),key=lambda p:p.stat().st_mtime)[:-300]:stale.unlink(missing_ok=True)
+                        for stale in sorted(self.directory.glob('cinema-'+'[0-9a-f]'*64+'.json'),key=lambda p:p.stat().st_mtime)[:-300]:stale.unlink(missing_ok=True)
                     except OSError:pass
                 saved={'at':now}
         with self.budget_lock:
-            if len(self.cinema_films)>200:self.cinema_films.clear()
+            if len(self.cinema_films)>200:self.cinema_films.clear();self.cinema_failed.clear()
         card=cards.get(body['provider'])
         result={'found':False} if not card else {'found':True,'url':card['url'],'title':card['title'],'year':body['year'],'provider':body['provider'],
             'verified':card['verified'],'source':'official_movie_metadata' if card['verified'] else 'public_web','entitlement_checked':False}
@@ -201,7 +209,7 @@ class Worker:
             {'model':self.config.get('movie_model','gpt-4.1'),'store':False,'instructions':cinema_contract.ALL_PROMPT,
              'input':cinema_contract.query(film),'tools':[{'type':'web_search','filters':{'allowed_domains':cinema_contract.DOMAINS}}],
              'tool_choice':'required','max_output_tokens':1500,
-             'text':{'format':{'type':'json_schema','name':'cinema_cards','strict':True,'schema':cinema_contract.ALL_SCHEMA}}},timeout=45)
+             'text':{'format':{'type':'json_schema','name':'cinema_cards','strict':True,'schema':cinema_contract.ALL_SCHEMA}}},timeout=30)
         if response.get('status')!='completed':raise ApiError('ai_incomplete')
         text=''.join(p.get('text','') for item in response.get('output',[]) for p in item.get('content',[]) if p.get('type')=='output_text')
         try:found=json.loads(text)['cards']
