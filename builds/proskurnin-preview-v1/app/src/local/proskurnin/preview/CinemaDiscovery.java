@@ -26,7 +26,7 @@ final class CinemaDiscovery {
     answer=ApiClient.request(context,"ai/cinema",new JSONObject().put("id",movie.getInt("id")).put("title",movie.getString("title")).put("original_title",movie.optString("original_title").trim().isEmpty()?movie.getString("title"):movie.optString("original_title")).put("year",movie.optString("year")).put("provider",provider),s);answer.put("saved_at",System.currentTimeMillis());
     synchronized(CinemaDiscovery.class){android.content.SharedPreferences.Editor edit=prefs.edit();Map<String,?> all=prefs.getAll();if(all.size()>=100)for(String old:all.keySet()){edit.remove(old);break;}edit.putString(key,answer.toString()).apply();}
    }
-   String url=answer.optString("url");if(answer.optBoolean("found")&&CinemaCard.allowed(provider,url)){row.url=url;row.web="found";}else row.web="no_matches";
+   String url=answer.optString("url");if(answer.optBoolean("found")&&CinemaCard.allowed(provider,url)){row.url=url;row.web=answer.optBoolean("verified",true)?"found":"found_unverified";/* server could not open the page (Okko, Kinopoisk): owner chose to show it marked, 09.12 */}else row.web="no_matches";
   }catch(Exception e){row.web=cancelled?"cancelled":"error";}finally{if(acquired)webSlot.release();signals.remove(s);emit(row);}}
  }
  static String nativeState(Row r){return r.nativeResult==null?"pending":r.nativeResult.status;}
