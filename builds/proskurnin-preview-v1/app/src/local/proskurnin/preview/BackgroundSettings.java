@@ -1,6 +1,9 @@
 package local.proskurnin.preview;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.SharedPreferences;
 import java.io.*;
 import java.util.*;
@@ -29,11 +32,110 @@ final class BackgroundSettings {
     else if(n==6)credits();else reset();
    }).setNegativeButton("Закрыть",null).show();
  }
- void choosePack(){String current=BackgroundConfig.pack(prefs.getString("background_pack","classic"));String[] labels=new String[PACKS.length];for(int i=0;i<PACKS.length;i++)labels[i]=(PACKS[i].equals(current)?"✓ ":"")+PACK_NAMES[i]+(i==3&&!LocalBackground.available(owner)?" · набор не загружен":" · на ТВ");
+ void choosePack(){String current=BackgroundConfig.pack(prefs.getString("background_pack","classic"));String[] labels=new String[PACKS.length];for(int i=0;i<PACKS.length;i++)labels[i]=(PACKS[i].equals(current)?"✓ ":"")+PACK_NAMES[i]+(i==3?" · каталог серий":" · на ТВ");
   new LauncherDialogs.Builder(owner).setTitle("Набор фонов · работают без сети").setItems(labels,(d,n)->{if(n==3){chooseSeries();return;}SharedPreferences.Editor e=prefs.edit().putString("background_pack",PACKS[n]).putBoolean("background",true);e.apply();save();}).setOnCancelListener(d->show()).setNegativeButton("Назад",(d,n)->show()).show();
  }
- void chooseSeries(){String[] ids={"big-sur","golden-gate","tahoe-2026"},names={"Big Sur","Golden Gate","Tahoe 2026"};String current=BackgroundConfig.series(prefs.getString("background_series","big-sur"));String[] labels=new String[ids.length];for(int i=0;i<ids.length;i++)labels[i]=(ids[i].equals(current)?"✓ ":"")+names[i]+(LocalBackground.available(owner,ids[i])?"":" · не загружен");
-  new LauncherDialogs.Builder(owner).setTitle("Серия · смена каждые 2 часа").setItems(labels,(d,n)->{if(!LocalBackground.available(owner,ids[n])){new LauncherDialogs.Builder(owner).setTitle("Серия не загружена").setMessage("Для выбора нужны все 12 кадров этой серии. Текущий фон останется без изменений.").setPositiveButton("Назад",(dd,nn)->chooseSeries()).show();return;}prefs.edit().putString("background_series",ids[n]).putString("background_pack","twohour").putString("background_mode","auto").putBoolean("background",true).apply();save();}).setOnCancelListener(d->choosePack()).setNegativeButton("Назад",(d,n)->choosePack()).show();
+ private Thread worker;
+ private AlertDialog progressDialog;
+ private final Handler handler=new Handler(Looper.getMainLooper());
+ private volatile String progressText="";
+ private final Runnable refreshProgress=new Runnable(){
+  public void run(){
+   if(progressDialog==null)return;
+   progressDialog.setMessage(progressText);
+   handler.postDelayed(this,400);
+  }
+ };
+
+ boolean selected(WallpaperSeries series){
+  return "twohour".equals(prefs.getString("background_pack","classic"))
+      && series.id.equals(prefs.getString("background_series","big-sur"));
+ }
+
+ void chooseSeries(){
+  WallpaperSeries[] catalog=WallpaperSeries.values();
+  String[] labels=new String[catalog.length];
+  for(int i=0;i<labels.length;i++){
+   WallpaperSeries series=catalog[i];
+   boolean ready=LocalBackground.available(owner,series.id);
+   labels[i]=series.title+(ready?(selected(series)?" · выбрана":" · на ТВ"):" · загрузить");
+  }
+  new LauncherDialogs.Builder(owner).setTitle("Серии · 24 Hour Wallpaper")
+      .setItems(labels,(d,n)->seriesDetails(catalog[n])).setNegativeButton("Назад",(d,n)->choosePack())
+      .setOnCancelListener(d->choosePack()).show();
+ }
+
+ void seriesDetails(WallpaperSeries series){
+  File dir=LocalBackground.directory(owner,series.id);
+  boolean ready=WallpaperFiles.complete(dir);
+  boolean partial=!ready && WallpaperFiles.hasFrames(dir);
+  String status=ready?"12 кадров на ТВ":partial?"Неполная копия":"Для загрузки · "+(series.bytes/WallpaperFiles.MIB)+" МиБ";
+  LauncherDialogs.Builder dialog=new LauncherDialogs.Builder(owner);
+  dialog.setTitle(series.title).setMessage(status+"\n\nИсточник: "+WallpaperSeries.SOURCE)
+      .setNegativeButton("Назад",(d,n)->chooseSeries()).setOnCancelListener(d->chooseSeries());
+  if(ready){
+   dialog.setPositiveButton("Выбрать",(d,n)->{
+    prefs.edit().putString("background_series",series.id).putString("background_pack","twohour")
+        .putString("background_mode","auto").putBoolean("background",true).apply();
+    save();
+   });
+  }else dialog.setPositiveButton("Загрузить",(d,n)->transfer(series,false));
+  if(ready||partial)dialog.setNeutralButton("Удалить",(d,n)->confirmRemove(series));
+  dialog.show();
+ }
+
+ void confirmRemove(WallpaperSeries series){
+  String text="Удалить кадры серии с этого телевизора? Позже её можно загрузить снова.";
+  if(selected(series))text+=" Будет включён встроенный фон.";
+  new LauncherDialogs.Builder(owner).setTitle(series.title).setMessage(text)
+      .setPositiveButton("Удалить",(d,n)->transfer(series,true))
+      .setNegativeButton("Отмена",(d,n)->seriesDetails(series)).setOnCancelListener(d->seriesDetails(series)).show();
+ }
+
+ void stopTransfer(){
+  if(worker!=null)worker.interrupt();
+  worker=null;
+  handler.removeCallbacks(refreshProgress);
+  if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
+ }
+
+ void transfer(WallpaperSeries series,boolean remove){
+  if(worker!=null)return;
+  progressText=remove?"Удаление…":"Подключение к источнику…";
+  LauncherDialogs.Builder dialog=new LauncherDialogs.Builder(owner);
+  dialog.setTitle(series.title).setMessage(progressText);
+  if(remove)dialog.setCancelable(false);
+  else{
+   dialog.setNegativeButton("Отмена",(d,n)->{stopTransfer();chooseSeries();});
+   dialog.setOnCancelListener(d->{stopTransfer();chooseSeries();});
+  }
+  progressDialog=dialog.show();
+  handler.post(refreshProgress);
+  worker=new Thread(()->{
+   Thread current=Thread.currentThread();
+   String problem=null;
+   try{
+    File root=LocalBackground.root(owner);
+    if(root==null)throw new IOException("Хранилище ТВ недоступно.");
+    if(remove){
+     WallpaperDownload.remove(root,series);
+     if(selected(series))prefs.edit().putString("background_pack","classic").apply();
+    }else WallpaperDownload.install(root,series,text->progressText=text);
+   }catch(IOException|RuntimeException e){
+    problem=e.getLocalizedMessage();
+    if(problem==null||problem.isEmpty())problem="Не удалось завершить операцию.";
+   }
+   final String error=problem;
+   handler.post(()->{
+    if(worker!=current||!alive())return;
+    stopTransfer();
+    changed.run();
+    if(error==null){seriesDetails(series);return;}
+    new LauncherDialogs.Builder(owner).setTitle(series.title).setMessage(error)
+        .setPositiveButton("Назад",(d,n)->seriesDetails(series)).setOnCancelListener(d->seriesDetails(series)).show();
+   });
+  },"wallpaper-series");
+  worker.start();
  }
  void chooseMode(){String[] modes={"auto","morning","day","evening","night"};String[] names={"twohour".equals(prefs.getString("background_pack",""))?"Каждые 2 часа":"По времени суток","Всегда утро","Всегда день","Всегда вечер","Всегда ночь"};String current=BackgroundConfig.mode(prefs.getString("background_mode","auto"));for(int i=0;i<5;i++)if(modes[i].equals(current))names[i]="✓ "+names[i];
   new LauncherDialogs.Builder(owner).setTitle("Режим фона").setItems(names,(d,n)->{prefs.edit().putString("background_mode",modes[n]).apply();save();}).setOnCancelListener(d->show()).setNegativeButton("Назад",(d,n)->show()).show();

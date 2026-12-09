@@ -6,7 +6,7 @@ final class BackgroundConfig {
  static final int[] DEFAULT_HOURS={6,11,17,22};
  static boolean validHours(int[] h){return h!=null&&h.length==4&&h[0]>=0&&h[3]<24&&h[0]<h[1]&&h[1]<h[2]&&h[2]<h[3];}
  static String pack(String value){return "mountains".equals(value)||"sea".equals(value)||"twohour".equals(value)?value:"classic";}
- static String series(String value){return "golden-gate".equals(value)||"tahoe-2026".equals(value)?value:"big-sur";}
+ static String series(String value){return WallpaperSeries.fromId(value).id;}
  static String localFramePath(String series,int hour){return "local-twohour/"+series(series)+"/"+twoHourFrame(hour);}
  static String mode(String value){for(String p:PERIODS)if(p.equals(value))return p;return "auto";}
  static String period(int hour,String mode,int[] starts){
