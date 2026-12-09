@@ -9,6 +9,7 @@ import base64,secrets
 import re
 from datetime import datetime,timezone,timedelta
 import hashlib
+import sqlite3
 import hmac
 import json
 import os
@@ -167,20 +168,43 @@ class Worker:
                 ident=secrets.token_hex(16);self.speech_items[ident]={'at':time.time(),'text':spoken}
             return {'answer':answer,'speech_id':ident,'web_searched':searched,'citations':citations,'sources':sources}
 
+    # Long-term memory of cinema lookups (09.12, owner: «запоминать на год и больше, без повторных
+    # поисков»). One SQLite row per TMDB film (~0.3–1 KB): 10 000 films ≈ 5–10 MB.
+    # Found links live a year; "nothing found" 60 days, since services add films over time.
+    CINEMA_FOUND_TTL=365*86400;CINEMA_EMPTY_TTL=60*86400;CINEMA_MAX_ROWS=50000
+    def cinema_db(self):
+        db=sqlite3.connect(str(self.directory/'cinema.sqlite3'),timeout=10)
+        db.execute('CREATE TABLE IF NOT EXISTS cinema(id INTEGER NOT NULL,year TEXT NOT NULL,at REAL NOT NULL,cards TEXT NOT NULL,PRIMARY KEY(id,year))')
+        return db
+    def cinema_saved(self, film, now):
+        try:
+            db=self.cinema_db()
+            try:row=db.execute('SELECT at,cards FROM cinema WHERE id=? AND year=?',(film['id'],film['year'])).fetchone()
+            finally:db.close()
+        except sqlite3.Error:return None
+        if not row:return None
+        at,cards=row[0],json.loads(row[1])
+        return (at,cards) if 0<=now-at<(self.CINEMA_FOUND_TTL if cards else self.CINEMA_EMPTY_TTL) else None
+    def cinema_store(self, film, now, cards):
+        try:
+            db=self.cinema_db()
+            try:
+                with db:
+                    db.execute('INSERT OR REPLACE INTO cinema VALUES(?,?,?,?)',(film['id'],film['year'],now,json.dumps(cards,ensure_ascii=False,separators=(',',':'))))
+                    db.execute('DELETE FROM cinema WHERE rowid IN (SELECT rowid FROM cinema ORDER BY at DESC LIMIT -1 OFFSET ?)',(self.CINEMA_MAX_ROWS,))
+            finally:db.close()
+        except sqlite3.Error:pass  # memory is an optimisation; the answer is still returned
+
     def cinema(self, body):
-        """One lookup per film serves every cinema card (was: one AI web search per cinema).
+        """One lookup per film serves every cinema card; results are remembered for a long time.
         API stays per provider, so the installed launcher keeps working unchanged."""
         cinema_contract.validate(body)
-        film=cinema_contract.film(body)
-        key=hashlib.sha256(('v4:'+json.dumps(film,sort_keys=True,ensure_ascii=False)).encode()).hexdigest()
+        film=cinema_contract.film(body);key=str(film['id'])+':'+film['year']
         with self.budget_lock:lock=self.cinema_films.setdefault(key,threading.Lock())
         with lock:  # parallel requests for the same film wait for one lookup
-            path=self.directory/('cinema-'+key+'.json');now=time.time()
-            try:
-                saved=json.loads(path.read_text())
-                if 0<=now-saved['at']<86400:cards=saved['cards']
-                else:raise ValueError
-            except (OSError,ValueError,KeyError):
+            now=time.time();saved=self.cinema_saved(film,now)
+            if saved:at,cards=saved
+            else:
                 # A failed lookup (OpenAI down, daily limit) is remembered for 2 min: the other
                 # 6 cinema requests of the same card must not repeat it one after another.
                 failed=self.cinema_failed.get(key)
@@ -189,19 +213,14 @@ class Worker:
                     with self.cinema_slots:cards=self.cinema_lookup(film,now)
                 except ApiError as e:
                     self.cinema_failed[key]=(now,e.code);raise
-                self.cinema_failed.pop(key,None)
-                atomic(path,{'at':now,'cards':cards})
-                with self.budget_lock:
-                    try:
-                        for stale in sorted(self.directory.glob('cinema-'+'[0-9a-f]'*64+'.json'),key=lambda p:p.stat().st_mtime)[:-300]:stale.unlink(missing_ok=True)
-                    except OSError:pass
-                saved={'at':now}
+                self.cinema_failed.pop(key,None);at=now
+                self.cinema_store(film,now,cards)
         with self.budget_lock:
             if len(self.cinema_films)>200:self.cinema_films.clear();self.cinema_failed.clear()
         card=cards.get(body['provider'])
         result={'found':False} if not card else {'found':True,'url':card['url'],'title':card['title'],'year':body['year'],'provider':body['provider'],
             'verified':card['verified'],'source':'official_movie_metadata' if card['verified'] else 'public_web','entitlement_checked':False}
-        result['checked_at']=int(saved['at']);return result
+        result['checked_at']=int(at);return result
 
     def cinema_lookup(self, film, now):
         self.reserve_ai(now,min_interval=0,kind='cinema')
