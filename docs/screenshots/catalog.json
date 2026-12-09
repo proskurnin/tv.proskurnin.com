@@ -21,6 +21,7 @@
   "syntheticInputs": {
     "movie_inception": "Начало",
     "movie_inception_original": "Inception",
+    "movie_interstellar_original": "Interstellar",
     "movie_space": "семейный фильм про космос",
     "assistant_evening": "Что посмотреть вечером всей семьёй?",
     "remote_voice_space": "Найди семейный фильм про космос",
@@ -450,6 +451,28 @@
       "expected": [],
       "forbidden": [],
       "masks": []
+    },
+    {
+      "id": "cinema-1502-inception",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "«Начало» (2010) — итог восьми кинотеатров, Standard 1.50.2",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": [],
+      "input": "movie_inception_original"
+    },
+    {
+      "id": "cinema-1502-interstellar",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "«Интерстеллар» (2014) — итог восьми кинотеатров, Standard 1.50.2",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": [],
+      "input": "movie_interstellar_original"
     }
   ]
 }

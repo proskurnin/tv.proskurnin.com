@@ -379,6 +379,32 @@
       "remoteVersion": "1.1.1",
       "remoteVersionCode": 3,
       "masks": []
+    },
+    "cinema-1502-inception": {
+      "file": "cinema-1502-inception.png",
+      "sha256": "444d4693938cef6973b4920ef9deabd46062aedfd67e2cec4de43261bfc0abbb",
+      "width": 1920,
+      "height": 1080,
+      "capturedAt": "2026-12-09T18:15:39+03:00",
+      "source": "tv",
+      "launcherVersion": "1.50.2",
+      "launcherVersionCode": 94,
+      "remoteVersion": "1.1.1",
+      "remoteVersionCode": 3,
+      "masks": []
+    },
+    "cinema-1502-interstellar": {
+      "file": "cinema-1502-interstellar.png",
+      "sha256": "d6b084889475c8c9c676b5aed71270b18b9f77d7b65f499fdb14d5129e9780a4",
+      "width": 1920,
+      "height": 1080,
+      "capturedAt": "2026-12-09T18:26:57+03:00",
+      "source": "tv",
+      "launcherVersion": "1.50.2",
+      "launcherVersionCode": 94,
+      "remoteVersion": "1.1.1",
+      "remoteVersionCode": 3,
+      "masks": []
     }
   }
 }
