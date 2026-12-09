@@ -2,6 +2,8 @@ package local.proskurnin.preview;
 import android.content.Context;import android.graphics.*;import java.io.*;import java.net.*;import java.util.*;import org.json.*;
 final class MovieClient {
  interface Alive{boolean get();}
+ /** Stage text for the screen; called from worker threads. */
+ interface Progress{void step(String text);}
  static String encode(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
  static JSONObject tmdb(Context context,String path,String query)throws Exception{
   if(!path.matches("/(search/movie|discover/movie|movie/[0-9]+)"))throw new IOException("API");
@@ -48,25 +50,39 @@ final class MovieClient {
   boolean animation=false;JSONArray genres=detail.optJSONArray("genres");if(genres!=null)for(int i=0;i<genres.length();i++)if(genres.getJSONObject(i).optInt("id")==16)animation=true;
   return new JSONObject().put("animation",animation).put("id",detail.getInt("id")).put("title",detail.getString("title")).put("original_title",detail.optString("original_title",detail.getString("title"))).put("year",detail.optString("release_date","").split("-")[0]).put("runtime",detail.optInt("runtime",0)).put("rating",detail.optDouble("vote_average",0)).put("overview",shortText(detail.optString("overview"),1800)).put("poster_path",detail.optString("poster_path","")).put("reason",reason);
  }
- static JSONArray enrich(Context context,JSONObject proposal,String query,String typeOverride,Alive alive)throws Exception{
-  JSONArray candidates=new JSONArray();HashMap<Integer,JSONObject> details=new HashMap<>();HashSet<Integer> seen=new HashSet<>();long deadline=android.os.SystemClock.elapsedRealtime()+90000;
-  JSONArray picks=proposal.getJSONArray("picks");
-  for(int i=0;i<Math.min(picks.length(),12)&&alive.get()&&android.os.SystemClock.elapsedRealtime()<deadline;i++){
-   JSONObject pick=picks.getJSONObject(i);String title=pick.getString("title"),original=pick.optString("original_title",title);
-   try{JSONArray matches=tmdb(context,"/search/movie","include_adult=false&query="+encode(original.isEmpty()?title:original)+"&year="+pick.getInt("year")).getJSONArray("results");
-    for(int j=0;j<Math.min(5,matches.length());j++){
-     JSONObject match=matches.getJSONObject(j);int id=match.getInt("id");
-     if(!MovieIdentity.matches(title,original,match.optString("title"),match.optString("original_title"))||!seen.add(id))continue;
-     JSONObject detail=tmdb(context,"/movie/"+id,"append_to_response=keywords");
-     if(!detail.optString("release_date").startsWith(String.valueOf(pick.getInt("year")))||!fits(detail,proposal))continue;
-     if(!MovieIdentity.matches(title,original,detail.optString("title"),detail.optString("original_title")))continue;
-     JSONArray keywords=new JSONArray(),genres=new JSONArray();JSONObject kw=detail.optJSONObject("keywords");JSONArray list=kw==null?null:kw.optJSONArray("keywords");
-     if(list!=null)for(int k=0;k<Math.min(20,list.length());k++)keywords.put(shortText(list.getJSONObject(k).optString("name"),80));
-     list=detail.getJSONArray("genres");for(int k=0;k<Math.min(10,list.length());k++)genres.put(shortText(list.getJSONObject(k).optString("name"),50));
-     candidates.put(new JSONObject().put("id",id).put("title",shortText(detail.optString("title"),160)).put("original_title",shortText(detail.optString("original_title"),160)).put("year",detail.optString("release_date","").split("-")[0]).put("runtime",detail.optInt("runtime",0)).put("original_language",detail.optString("original_language","")).put("overview",shortText(detail.optString("overview"),1600)).put("keywords",keywords).put("genres",genres).put("rating",detail.optDouble("vote_average",0)).put("popularity",detail.optDouble("popularity",0)));details.put(id,detail);break;
-    }
-   }catch(IOException e){if(candidates.length()==0&&android.os.SystemClock.elapsedRealtime()+5000>=deadline)throw e;}
+ static JSONArray enrich(Context context,JSONObject proposal,String query,String typeOverride,Alive alive)throws Exception{return enrich(context,proposal,query,typeOverride,alive,null);}
+ /** One pick: TMDB search + details. Returns the pick's accepted candidates in TMDB order. */
+ static List<JSONObject[]> checkPick(Context context,JSONObject proposal,JSONObject pick)throws Exception{
+  List<JSONObject[]> out=new ArrayList<>();String title=pick.getString("title"),original=pick.optString("original_title",title);HashSet<Integer> local=new HashSet<>();
+  JSONArray matches=tmdb(context,"/search/movie","include_adult=false&query="+encode(original.isEmpty()?title:original)+"&year="+pick.getInt("year")).getJSONArray("results");
+  for(int j=0;j<Math.min(5,matches.length());j++){
+   JSONObject match=matches.getJSONObject(j);int id=match.getInt("id");
+   if(!MovieIdentity.matches(title,original,match.optString("title"),match.optString("original_title"))||!local.add(id))continue;
+   JSONObject detail=tmdb(context,"/movie/"+id,"append_to_response=keywords");
+   if(!detail.optString("release_date").startsWith(String.valueOf(pick.getInt("year")))||!fits(detail,proposal))continue;
+   if(!MovieIdentity.matches(title,original,detail.optString("title"),detail.optString("original_title")))continue;
+   out.add(new JSONObject[]{detail,candidate(id,detail)});break; // first exact match per pick, as before
   }
+  return out;
+ }
+ static JSONArray enrich(Context context,JSONObject proposal,String query,String typeOverride,Alive alive,Progress progress)throws Exception{
+  JSONArray candidates=new JSONArray();HashMap<Integer,JSONObject> details=new HashMap<>();HashSet<Integer> seen=new HashSet<>();long deadline=android.os.SystemClock.elapsedRealtime()+90000;
+  JSONArray picks=proposal.getJSONArray("picks");final int total=Math.min(picks.length(),12);
+  // TMDB lookups take ~1 s each through the relay; 4 in parallel instead of one by one (09.12: ~30 s with no feedback).
+  java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(4);final java.util.concurrent.atomic.AtomicInteger done=new java.util.concurrent.atomic.AtomicInteger();
+  List<java.util.concurrent.Future<List<JSONObject[]>>> futures=new ArrayList<>();IOException firstError=null;
+  try{
+   if(progress!=null)progress.step("Проверяю фильмы в TMDB: 0 из "+total);
+   for(int i=0;i<total;i++){final JSONObject pick=picks.getJSONObject(i);futures.add(pool.submit(()->{try{return alive.get()?checkPick(context,proposal,pick):new ArrayList<JSONObject[]>();}finally{int n=done.incrementAndGet();if(progress!=null&&alive.get())progress.step("Проверяю фильмы в TMDB: "+n+" из "+total);}}));}
+   for(java.util.concurrent.Future<List<JSONObject[]>> f:futures){
+    long left=deadline-android.os.SystemClock.elapsedRealtime();if(!alive.get()||left<=0)break;
+    try{for(JSONObject[] pair:f.get(left,java.util.concurrent.TimeUnit.MILLISECONDS)){int id=pair[0].getInt("id");if(seen.add(id)){details.put(id,pair[0]);candidates.put(pair[1]);}}}
+    catch(java.util.concurrent.ExecutionException e){if(e.getCause() instanceof IOException&&firstError==null)firstError=(IOException)e.getCause();}
+    catch(java.util.concurrent.TimeoutException e){break;}
+   }
+  }finally{pool.shutdownNow();}
+  if(candidates.length()==0&&firstError!=null&&alive.get())throw firstError;
+  if(progress!=null&&candidates.length()>0)progress.step("Сверяю найденное с вашим запросом…");
   if(!alive.get())throw new InterruptedException();JSONArray result=new JSONArray();if(candidates.length()==0)return result;
   // No genre-only discover fallback. A separate pass checks the original query against TMDB evidence.
   JSONObject verified=ApiClient.request(context,"ai/movies",new JSONObject().put("query",query).put("requested_type",proposal.optString("requested_type","any")).put("type_override",typeOverride).put("candidates",candidates));
@@ -74,6 +90,12 @@ final class MovieClient {
   JSONArray accepted=verified.getJSONArray("matches");seen.clear();
   for(int i=0;i<Math.min(12,accepted.length());i++){JSONObject item=accepted.getJSONObject(i);int id=item.getInt("id");if(details.containsKey(id)&&seen.add(id))result.put(compact(details.get(id),item.getString("reason")));}
   if(!alive.get())throw new InterruptedException();return result;
+ }
+ static JSONObject candidate(int id,JSONObject detail)throws Exception{
+  JSONArray keywords=new JSONArray(),genres=new JSONArray();JSONObject kw=detail.optJSONObject("keywords");JSONArray list=kw==null?null:kw.optJSONArray("keywords");
+  if(list!=null)for(int k=0;k<Math.min(20,list.length());k++)keywords.put(shortText(list.getJSONObject(k).optString("name"),80));
+  list=detail.getJSONArray("genres");for(int k=0;k<Math.min(10,list.length());k++)genres.put(shortText(list.getJSONObject(k).optString("name"),50));
+  return new JSONObject().put("id",id).put("title",shortText(detail.optString("title"),160)).put("original_title",shortText(detail.optString("original_title"),160)).put("year",detail.optString("release_date","").split("-")[0]).put("runtime",detail.optInt("runtime",0)).put("original_language",detail.optString("original_language","")).put("overview",shortText(detail.optString("overview"),1600)).put("keywords",keywords).put("genres",genres).put("rating",detail.optDouble("vote_average",0)).put("popularity",detail.optDouble("popularity",0));
  }
  static String shortText(String s,int limit){return s.length()<=limit?s:s.substring(0,limit);}
  static Bitmap poster(Context context,String path,android.os.CancellationSignal signal)throws Exception{
