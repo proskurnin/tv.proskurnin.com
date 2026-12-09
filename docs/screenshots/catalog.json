@@ -437,6 +437,16 @@
       "expected": [],
       "forbidden": [],
       "masks": []
+    },
+    {
+      "id": "task-switcher",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Диспетчер задач — только синтетический список приложений",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
     }
   ]
 }
