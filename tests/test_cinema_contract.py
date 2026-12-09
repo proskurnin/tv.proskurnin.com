@@ -41,3 +41,66 @@ class OfficialPageTest(unittest.TestCase):
   self.assertTrue(page_matches(body,page))
   self.assertFalse(page_matches(body,page.replace('(1985)','(1989)')))
   self.assertFalse(page_matches(dict(body,provider='wink'),page))
+
+class SingleLookupTest(unittest.TestCase):
+ body=dict(id=27205,title='Начало',original_title='Inception',year='2010')
+ def test_canonical_trims_tails_and_rejects_foreign(self):
+  from cinema_contract import canonical
+  self.assertEqual(canonical('https://okko.tv/movie/inception/play?from=x#a','okko'),'https://okko.tv/movie/inception/')
+  self.assertEqual(canonical('https://wink.ru/movies/nachalo-year-2010/watch-online','wink'),'https://wink.ru/movies/nachalo-year-2010/')
+  self.assertEqual(canonical('https://kion.ru/film/nachalo-2010/aktery/','kion'),'https://kion.ru/film/nachalo-2010/')
+  self.assertEqual(canonical('https://kion.ru/video/movie/123','kion'),'https://kion.ru/video/movie/123/')
+  for url,p in [('http://okko.tv/movie/x','okko'),('https://okko.tv.evil.test/movie/x','okko'),('https://okko.tv/','okko'),('https://okko.tv/movie/x','ivi'),(None,'okko')]:
+   self.assertEqual(canonical(url,p),'',url)
+ def test_card_title_and_year(self):
+  from cinema_contract import card_ok
+  self.assertTrue(card_ok(dict(title='Начало (2010)',year='2010'),self.body))
+  self.assertTrue(card_ok(dict(title='Inception',year='2011'),self.body))
+  self.assertFalse(card_ok(dict(title='Начало',year='2014'),self.body))
+  self.assertFalse(card_ok(dict(title='Конец',year='2010'),self.body))
+ def test_page_verdict(self):
+  from cinema_contract import page_verdict
+  import json
+  page=lambda d:'<script type="application/ld+json">'+json.dumps(d)+'</script>'
+  b=dict(self.body,provider='kion')
+  self.assertIs(page_verdict(b,page({'@type':'Movie','name':'Начало','datePublished':'2010'})),True)
+  self.assertIs(page_verdict(b,page({'@type':'Movie','name':'Другое','datePublished':'2010'})),False)
+  self.assertIsNone(page_verdict(b,'<html>captcha</html>'))
+
+class WorkerSingleLookupTest(unittest.TestCase):
+ def test_one_ai_call_serves_all_cinemas(self):
+  import tempfile,json,threading,us_api_worker as w
+  calls=[]
+  cards=[dict(provider='okko',url='https://okko.tv/movie/inception/play',title='Начало',year='2010'),
+         dict(provider='kion',url='https://kion.ru/video/movie/123',title='Начало',year='2010'),
+         dict(provider='ivi',url='https://evil.test/watch/1',title='Начало',year='2010'),
+         dict(provider='wink',url='https://wink.ru/movies/remake',title='Начало',year='2024')]
+  def fake(url,headers,data=None,timeout=25):
+   calls.append(data);return {'status':'completed','output':[{'content':[{'type':'output_text','text':json.dumps({'cards':cards})}]}]}
+  class Page:
+   def __init__(s,html):s.html=html
+   def __enter__(s):return s
+   def __exit__(s,*a):pass
+   def read(s,n):return s.html.encode()
+  class Opener:
+   def open(s,req,timeout):
+    if 'kion' in req.full_url:return Page('<script type="application/ld+json">{"@type":"Movie","name":"Начало","datePublished":"2010"}</script>')
+    raise OSError('403')
+  old=w.request_json,w.urllib.request.build_opener
+  w.request_json=fake;w.urllib.request.build_opener=lambda *a:Opener()
+  try:
+   with tempfile.TemporaryDirectory() as d:
+    worker=w.Worker({'openai_api_key':'k'},w.Path(d))
+    out={}
+    def ask(p):out[p]=worker.cinema(dict(id=27205,title='Начало',original_title='Inception',year='2010',provider=p))
+    ts=[threading.Thread(target=ask,args=(p,)) for p in ('kinopoisk','ivi','okko','premier','zona','kion','wink')]
+    for t in ts:t.start()
+    for t in ts:t.join()
+  finally:w.request_json,w.urllib.request.build_opener=old
+  self.assertEqual(len(calls),1)
+  self.assertEqual(calls[0]['input'],'Фильм: «Начало» (Inception), 2010 год.')
+  self.assertEqual((out['okko']['found'],out['okko']['verified'],out['okko']['url']),(True,False,'https://okko.tv/movie/inception/'))
+  self.assertEqual((out['kion']['found'],out['kion']['verified']),(True,True))
+  for p in ('ivi','wink','kinopoisk','premier','zona'):self.assertFalse(out[p]['found'],p)
+
+if __name__=='__main__':unittest.main()
