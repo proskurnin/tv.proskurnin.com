@@ -366,6 +366,19 @@
           "reason": "название и счётчик личного YouTube-профиля, видимые на фоновом домашнем экране"
         }
       ]
+    },
+    "movie-services": {
+      "file": "movie-services.png",
+      "sha256": "96cf9b0582b2b14092b478ffe9f33326004a90a38bd713e5af7abeb4b6924bc9",
+      "width": 1920,
+      "height": 1080,
+      "capturedAt": "2026-12-09T17:44:12+03:00",
+      "source": "tv",
+      "launcherVersion": "1.50.1",
+      "launcherVersionCode": 93,
+      "remoteVersion": "1.1.1",
+      "remoteVersionCode": 3,
+      "masks": []
     }
   }
 }
