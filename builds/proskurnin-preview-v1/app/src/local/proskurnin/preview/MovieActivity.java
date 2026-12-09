@@ -102,7 +102,7 @@ public class MovieActivity extends VoiceActivity {
  static final String[] DOTS={"·  ","·· ","···"," ··"};
  String cinemaText(int i,CinemaDiscovery.Row r,String dots){String st=CinemaDiscovery.status(r);if(st.startsWith("Ищем"))st="Ищем карточку "+dots;return CINEMAS[i]+(r.pkg==null?" · не установлен":"")+"\n"+st+"\n"+CinemaDiscovery.access(r);}
  void cinemaStyle(Button b,CinemaDiscovery.Row r){String st=CinemaDiscovery.status(r);int fill=0,ink=0xffe9edf5;
-  if(st.equals("Карточка найдена")){fill=0xffcfead6;ink=0xff123a1f;}else if(st.startsWith("Точное совпадение не найдено")){fill=0xfff4d3d3;ink=0xff4d1616;}
+  if(st.startsWith("Карточка найдена")){fill=0xffcfead6;ink=0xff123a1f;}else if(st.startsWith("Точное совпадение не найдено")){fill=0xfff4d3d3;ink=0xff4d1616;}
   if(fill==0){b.setBackground(focusBackground());b.setTextColor(0xffe9edf5);return;}
   android.graphics.drawable.StateListDrawable d=new android.graphics.drawable.StateListDrawable();android.graphics.drawable.GradientDrawable on=new android.graphics.drawable.GradientDrawable(),off=new android.graphics.drawable.GradientDrawable();
   for(android.graphics.drawable.GradientDrawable g:new android.graphics.drawable.GradientDrawable[]{on,off}){g.setColor(fill);g.setCornerRadius(dp(12));}on.setStroke(dp(3),0xff2a6fd6);
