@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 A='{http://schemas.android.com/apk/res/android}'
 SERVER=['cinema_contract.py','portable_server.py','api_relay.py','us_api_worker.py','weather_gateway.py','tmdb_proxy.py','device_auth.py','movie_contract.py','chat_contract.py','transcription.py','dream_media.py','speed_probe.py']
 SCRIPTS=['package-universal.py','build-proskurnin-preview.py','build-proskurnin-remote.py','launcher_profiles.py','provision-universal.py','provision-xiaomi-preview-api.py','prepare-remote-tls.py','prepare-dream-catalog.py']
-TESTS=['SberWakePolicyTest.java','CinemaEvidenceTest.java','CinemaMatchTest.java','LocalWatchPolicyTest.java','CinemaCardTest.java','test_cinema_contract.py','ConversationTurnTest.java','WatchPeriodTest.java','test_device_auth.py','test_launcher_profiles.py','test_movie_contract.py','test_preview_provision.py','test_transcription.py','test_universal.py','ApiEndpointTest.java','HomeRoutePolicyTest.java','MiPressGestureTest.java','DeviceTelemetryTest.java','BannerShineStateTest.java','CurrencyConfigTest.java','BackgroundConfigTest.java','StartupLoadPlanTest.java']
+TESTS=['SberWakePolicyTest.java','CinemaEvidenceTest.java','CinemaMatchTest.java','CinemaPackagesTest.java','LocalWatchPolicyTest.java','CinemaCardTest.java','test_cinema_contract.py','ConversationTurnTest.java','WatchPeriodTest.java','test_device_auth.py','test_launcher_profiles.py','test_movie_contract.py','test_preview_provision.py','test_transcription.py','test_universal.py','ApiEndpointTest.java','HomeRoutePolicyTest.java','MiPressGestureTest.java','DeviceTelemetryTest.java','BannerShineStateTest.java','CurrencyConfigTest.java','BackgroundConfigTest.java','StartupLoadPlanTest.java']
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 def main():
@@ -36,7 +36,7 @@ def main():
         run([java/'java','-cp',tmp,'local.proskurnin.preview.BackgroundConfigTest'])
         run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/StartupLoadPlan.java',ROOT/'tests/StartupLoadPlanTest.java'])
         run([java/'java','-cp',tmp,'local.proskurnin.preview.StartupLoadPlanTest'])
-        for name,extra in [('SberWakePolicy',[]),('CinemaEvidence',[]),('CinemaMatch',['MovieIdentity']),('LocalWatchPolicy',[]),('CinemaCard',[]),('ConversationTurn',[]),('WatchPeriod',['MovieRecall'])]:
+        for name,extra in [('SberWakePolicy',[]),('CinemaEvidence',[]),('CinemaPackages',[]),('CinemaMatch',['MovieIdentity']),('LocalWatchPolicy',[]),('CinemaCard',[]),('ConversationTurn',[]),('WatchPeriod',['MovieRecall'])]:
             base=ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview'
             run([java/'javac','-d',tmp,base/(name+'.java'),*[base/(x+'.java') for x in extra],ROOT/'tests'/(name+'Test.java')])
             run([java/'java','-cp',tmp,'local.proskurnin.preview.'+name+'Test'])
