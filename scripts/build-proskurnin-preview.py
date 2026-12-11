@@ -18,6 +18,12 @@ O = Path(tempfile.mkdtemp(prefix='app-out-',dir=B))
 
 (O/'classes').mkdir()
 def run(*args): subprocess.run([str(a) for a in args], check=True)
+if args.profile in ('standard', 'universal'):
+ with tempfile.TemporaryDirectory() as test_classes:
+  src = B/'app/src/local/proskurnin/preview'
+  run(JAVA/'javac', '-encoding', 'UTF-8', '-d', test_classes, src/'HomeGesture.java',
+      src/'SberHomeRequests.java', src/'TaskFocus.java', ROOT/'tests/HomeGestureTest.java')
+  run(JAVA/'java', '-cp', test_classes, 'local.proskurnin.preview.HomeGestureTest')
 resources=[]
 if (B/'app/res').exists():
  run(BT/'aapt2','compile','--dir',B/'app/res','-o',O/'resources.zip')
