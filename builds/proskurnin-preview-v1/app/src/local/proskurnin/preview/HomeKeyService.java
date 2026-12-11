@@ -12,8 +12,8 @@ public class HomeKeyService extends AccessibilityService {
    TaskSwitcherActivity.open(this, MainActivity.homeResumed);
    android.util.Log.i("ProskurninHomeKeys", "double HOME -> task switcher");
   }
-  long next = Math.max(homeGesture.holdAt, homeGesture.singleAt);
-  if (next >= 0) handler.postAtTime(homeTimeout, next);
+  long next = homeGesture.singleAt;
+  if (next >= 0) handler.postAtTime(homeTimeout, next + 1);
  }
  final MiPressGesture miGesture=new MiPressGesture();int miDevice=-1;long miDownTime;
  boolean pendingMiShort;
@@ -26,7 +26,10 @@ public class HomeKeyService extends AccessibilityService {
            + " heldMs=" + (e.getEventTime() - e.getDownTime()) + " canceled=" + e.isCanceled());
   }
   if (e.getAction() == KeyEvent.ACTION_DOWN) {
-   dispatchHome(homeGesture.down(e.getDeviceId(), e.getDownTime(), e.getRepeatCount()));
+   HomeGesture.Action action = e.getRepeatCount() > 0 || e.isLongPress()
+           ? homeGesture.repeat(e.getDeviceId(), e.getDownTime(), e.getEventTime())
+           : homeGesture.down(e.getDeviceId(), e.getDownTime());
+   dispatchHome(action);
   } else if (e.getAction() == KeyEvent.ACTION_UP) {
    dispatchHome(homeGesture.up(e.getDeviceId(), e.getDownTime(), e.getEventTime(), e.isCanceled(), interval));
   }
@@ -57,5 +60,6 @@ public class HomeKeyService extends AccessibilityService {
  }
  @Override public void onInterrupt(){reset();}
  void reset(){handler.removeCallbacks(homeTimeout);homeGesture.reset();handler.removeCallbacks(miSingle);miGesture.reset();miDevice=-1;miDownTime=0;pendingMiShort=false;}
+ @Override public boolean onUnbind(Intent intent){if(current==this)current=null;reset();return super.onUnbind(intent);}
  @Override public void onDestroy(){if(current==this)current=null;reset();super.onDestroy();}
 }

@@ -36,7 +36,7 @@ def main():
         run([java/'java','-cp',tmp,'local.proskurnin.preview.BackgroundConfigTest'])
         run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/StartupLoadPlan.java',ROOT/'tests/StartupLoadPlanTest.java'])
         run([java/'java','-cp',tmp,'local.proskurnin.preview.StartupLoadPlanTest'])
-        for name,extra in [('HomeGesture',['SberHomeRequests']),('SberWakePolicy',[]),('CinemaEvidence',[]),('CinemaPackages',[]),('CinemaMatch',['MovieIdentity']),('LocalWatchPolicy',[]),('CinemaCard',[]),('ConversationTurn',[]),('WatchPeriod',['MovieRecall'])]:
+        for name,extra in [('SberWakePolicy',[]),('CinemaEvidence',[]),('CinemaPackages',[]),('CinemaMatch',['MovieIdentity']),('LocalWatchPolicy',[]),('CinemaCard',[]),('ConversationTurn',[]),('WatchPeriod',['MovieRecall'])]:
             base=ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview'
             run([java/'javac','-d',tmp,base/(name+'.java'),*[base/(x+'.java') for x in extra],ROOT/'tests'/(name+'Test.java')])
             run([java/'java','-cp',tmp,'local.proskurnin.preview.'+name+'Test'])

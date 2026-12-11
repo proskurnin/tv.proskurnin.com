@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.proskurnin.homerouter" android:versionCode="2" android:versionName="1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.proskurnin.homerouter" android:versionCode="3" android:versionName="1.2">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <application android:label="Proskurnin TV — системный Home" android:allowBackup="false">

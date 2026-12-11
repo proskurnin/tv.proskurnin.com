@@ -103,7 +103,8 @@ final class TaskSwitcher {
         LinearLayout tiles = new LinearLayout(host);
         strip.addView(tiles);
         content.addView(strip);
-        int initial = !fromHome && history.firstIsSource && history.apps.size() > 1 ? 1 : 0;
+        String first = history.apps.isEmpty() ? null : history.apps.get(0).pkg;
+        int initial = TaskFocus.initial(fromHome, history.sourcePackage, first, history.apps.size());
         View focus = null;
         for (TaskHistory.Entry entry : history.apps) {
             View tile = tile(entry);

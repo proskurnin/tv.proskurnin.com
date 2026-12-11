@@ -148,11 +148,13 @@ public class MainActivity extends Activity {
   if (!SberWakePolicy.supported(UniversalProfile.enabled(this), Build.MODEL, Build.DEVICE)) return;
   android.net.Uri sender = getReferrer();
   if (sender == null || !"local.proskurnin.homerouter".equals(sender.getHost())) return;
-  long now = SystemClock.uptimeMillis();
-  if (routerRequests.accept(now, TaskSwitcher.interval(this), homeStarted)) {
+  long delivery = SystemClock.uptimeMillis();
+  long now = SberHomeRequests.requestTime(intent.getLongExtra("local.proskurnin.homerouter.sent_uptime", -1), delivery);
+  boolean serviceConnected = HomeKeyService.current != null;
+  if (routerRequests.accept(now, TaskSwitcher.interval(this), homeStarted, serviceConnected)) {
    showTaskSwitcher(routerRequests.fromHome, true, firstRouterWallTime);
-  } else if (!routerRequests.suppressing(now)) {
-   firstRouterWallTime = System.currentTimeMillis();
+  } else if (!serviceConnected && !routerRequests.suppressing(now)) {
+   firstRouterWallTime = System.currentTimeMillis() - (delivery - now);
    if (switcher != null) switcher.dismiss();
   }
  }

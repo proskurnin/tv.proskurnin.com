@@ -43,8 +43,8 @@ final class TaskHistory {
 
     final List<Entry> apps = new ArrayList<>();
     boolean system;
-    // Only offset focus if the actual source of the gesture is also listed.
-    boolean firstIsSource;
+    // Null when system history is unavailable; local launches cannot identify the foreground app.
+    String sourcePackage;
 
     private static String readEvents(Context c, long end, boolean routed, LinkedHashSet<String> packages) {
         AppOpsManager ops = c.getSystemService(AppOpsManager.class);
@@ -103,9 +103,7 @@ final class TaskHistory {
             } catch (PackageManager.NameNotFoundException | SecurityException removed) { continue; }
             if (result.apps.size() == LIMIT) break;
         }
-        if (!result.apps.isEmpty()) {
-            result.firstIsSource = !result.system || result.apps.get(0).pkg.equals(source);
-        }
+        result.sourcePackage = source;
         return result;
     }
 }
