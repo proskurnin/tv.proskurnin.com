@@ -280,6 +280,16 @@
       "masks": []
     },
     {
+      "id": "settings-double-home",
+      "priority": "P2",
+      "kind": "tv",
+      "title": "Интервал двойного Home",
+      "steps": ["HOME", "OPEN_APP_KEYS", "DOWN", "DOWN", "DOWN", "DOWN", "DOWN", "OK"],
+      "expected": ["Интервал двойного Home", "350 мс"],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "settings-app-keys",
       "priority": "P2",
       "kind": "tv",
@@ -487,7 +497,7 @@
       "id": "task-switcher",
       "priority": "P3",
       "kind": "owner",
-      "title": "Диспетчер задач — только синтетический список приложений",
+      "title": "Диспетчер задач — баннеры и кнопка остановки, только синтетическая история",
       "steps": [],
       "expected": [],
       "forbidden": [],

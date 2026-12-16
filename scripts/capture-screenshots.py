@@ -196,7 +196,7 @@ def nav_open(serial, step):
         "OPEN_BACKGROUND": ["DOWN", "OK", "DOWN", "OK"],
         "OPEN_APPEARANCE": ["DOWN", "OK"],
         "OPEN_WEATHER_SOURCES": ["UP"] + ["RIGHT"] * 4 + ["OK", "DOWN", "DOWN", "OK", "DOWN", "DOWN", "OK"],
-        "OPEN_APP_KEYS": ["UP"] + ["RIGHT"] * 4 + ["OK"] + ["DOWN"] * 11 + ["OK"],
+        "OPEN_APP_KEYS": ["UP"] + ["RIGHT"] * 5 + ["OK"] + ["DOWN"] * 11 + ["OK"],
         "OPEN_REMOTE_SETTINGS": ["UP"] + ["RIGHT"] * 4 + ["OK"] + ["DOWN"] * 10 + ["OK"],
         "OPEN_OTHER": ["DOWN"] + ["DOWN"] * 16 + ["OK"]
     }.get(step)
