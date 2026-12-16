@@ -110,8 +110,50 @@ public class MainActivity extends Activity {
   if(wifiSsid.isEmpty())try{NetworkInfo info=((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).getNetworkInfo(ConnectivityManager.TYPE_WIFI);if(info!=null&&info.isConnected())wifiSsid=WifiName.clean(info.getExtraInfo());}catch(SecurityException ignored){}
  }
  final BroadcastReceiver wifiSignalReceiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(active){refreshWifiSignal();screen.invalidate();}}};boolean wifiReceiverRegistered=false;
- void refreshNetwork(){String connection="";try{ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);NetworkCapabilities n=cm.getNetworkCapabilities(cm.getActiveNetwork());connection=n==null?"":cm.getActiveNetwork().toString();vpnActive=false;int physical=0;for(Network candidate:cm.getAllNetworks()){NetworkCapabilities caps=cm.getNetworkCapabilities(candidate);if(caps==null)continue;if(caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))vpnActive=true;else{if(caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))physical|=1;if(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))physical|=2;}}vpnKnown=true;networkState=n==null?0:n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)?2:1;networkTransport=n==null?0:n.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)?1:n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?2:3;if(networkTransport==3&&n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&(physical==1||physical==2))networkTransport=physical;network=networkTransport==0?"Нет сети":networkTransport==1?"LAN":networkTransport==2?"Wi-Fi":"Сеть · тип неизвестен";}catch(Exception e){vpnKnown=false;network="Неизвестно";networkState=1;networkTransport=3;}refreshWifiSignal();if(networkState==1)network+=" · интернет не подтверждён";if(speed!=null){speed.networkChanged(connection+":"+networkTransport+":"+vpnActive);updateSpeedFocus();}}
- void updateSpeedFocus(){if(speed!=null)speed.focus(active&&top&&!drawer&&quickAction(topIndex)==1&&networkTransport!=0);}
+ void refreshNetwork(){
+  String connection="";
+  try{
+   ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+   Network activeNetwork=cm.getActiveNetwork();
+   NetworkCapabilities n=cm.getNetworkCapabilities(activeNetwork);
+   TreeSet<String> links=new TreeSet<>();
+   vpnActive=false;
+   int physical=0;
+   for(Network candidate:cm.getAllNetworks()){
+    NetworkCapabilities caps=cm.getNetworkCapabilities(candidate);
+    if(caps==null)continue;
+    if(caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){vpnActive=true;continue;}
+    links.add(candidate.toString());
+    if(caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))physical|=1;
+    if(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))physical|=2;
+   }
+   vpnKnown=true;
+   networkState=n==null?0:n.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)?2:1;
+   networkTransport=n==null?0:n.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)?1:n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)?2:3;
+   if(n!=null){
+    connection=activeNetwork.toString();
+    // A VPN can keep its network ID while the underlying Wi-Fi or LAN changes.
+    if(n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)){
+     connection+=":"+links;
+     if(networkTransport==3&&(physical==1||physical==2))networkTransport=physical;
+    }
+    connection+=":"+networkTransport+":"+vpnActive;
+   }
+   network=networkTransport==0?"Нет сети":networkTransport==1?"LAN":networkTransport==2?"Wi-Fi":"Сеть · тип неизвестен";
+  }catch(Exception e){
+   vpnKnown=false;network="Неизвестно";networkState=1;networkTransport=3;
+  }
+  refreshWifiSignal();
+  if(networkState==1)network+=" · интернет не подтверждён";
+  if(speed!=null){speed.networkChanged(connection);updateSpeedFocus();}
+ }
+ void updateSpeedFocus(){
+  if(speed!=null)speed.focus(active&&top&&!drawer&&hasWindowFocus()&&quickAction(topIndex)==1&&networkTransport!=0);
+ }
+ @Override public void onWindowFocusChanged(boolean focused){
+  super.onWindowFocusChanged(focused);
+  updateSpeedFocus();
+ }
  void openIntent(Intent i){try{if(i.resolveActivity(getPackageManager())!=null)startActivity(i);else Toast.makeText(this,"Экран недоступен на этой прошивке",0).show();}catch(Exception e){Toast.makeText(this,"Не удалось открыть экран",0).show();}}
  void profile(){String name=prefs.getString("google_account","");if(!name.isEmpty()){openAccount(name);return;}try{startActivityForResult(android.accounts.AccountManager.newChooseAccountIntent(null,null,new String[]{"com.google"},null,null,null,null),41);}catch(Exception e){openIntent(new Intent("android.settings.SETTINGS"));}}
  void openAccount(String name){openIntent(new Intent("android.settings.ACCOUNT_SYNC_SETTINGS").setPackage("com.android.tv.settings").putExtra("account_name",name));}
@@ -271,7 +313,11 @@ public class MainActivity extends Activity {
   }
   return super.onKeyDown(code,e);
  }
- public boolean onKeyLongPress(int code,KeyEvent e){if(code==23||code==66){longPress=true;confirmDown=false;if(moving)return true;if(!top||drawer)appMenu(focusedPackage());else if(quickAction(topIndex)==5)startActivity(new Intent(this,AssistantActivity.class));else settings();return true;}return super.onKeyLongPress(code,e);}
+ public boolean onKeyLongPress(int code,KeyEvent e){if(code==23||code==66){longPress=true;confirmDown=false;if(moving)return true;if(!top||drawer)appMenu(focusedPackage());else if(quickAction(topIndex)==1){
+   refreshNetwork();
+   if(networkTransport==0||!vpnKnown)Toast.makeText(this,"Сеть недоступна",Toast.LENGTH_SHORT).show();
+   else speed.force();
+  }else if(quickAction(topIndex)==5)startActivity(new Intent(this,AssistantActivity.class));else settings();return true;}return super.onKeyLongPress(code,e);}
  public boolean onKeyUp(int code,KeyEvent e){if(code==23||code==66){boolean startedHere=confirmDown;confirmDown=false;if(startedHere&&!longPress&&!e.isCanceled()){if(moving)finishMove(true);else if(top&&!drawer)quick();else launch();}return true;}return super.onKeyUp(code,e);}
  class Screen extends View {Paint p=new Paint(3);RectF r=new RectF();Typeface light=Typeface.create("sans-serif-light",0),medium=Typeface.create("sans-serif-medium",0);Screen(){super(MainActivity.this);setFocusable(true);setFocusableInTouchMode(true);requestFocus();setContentDescription("Предпросмотр Proskurnin TV");}
  final BannerShineState shineState=new BannerShineState();final BannerShine shine=new BannerShine();float shineProgress=-1;
@@ -339,7 +385,10 @@ public class MainActivity extends Activity {
  }
  protected void onDraw(Canvas c){super.onDraw(c);c.save();c.scale(getWidth()/1920f,getHeight()/1080f);boolean fancy=prefs.getBoolean("design",true);updateShine(fancy);c.drawColor(0xff10141d);if(bg!=null&&fancy){float fade=Math.min(1f,(SystemClock.elapsedRealtime()-backgroundFade)/1200f);p.setAlpha(255);if(previousBg!=null)drawBackground(c,previousBg);p.setAlpha(previousBg==null?255:Math.round(255*fade));drawBackground(c,bg);p.setAlpha(255);c.drawColor(Color.argb(Math.round(255*BackgroundConfig.dim(prefs.getInt("background_dim",69))/100f),16,20,29));if(previousBg!=null&&fade<1&&active)postInvalidateDelayed(34);else previousBg=null;}
  if(drawer){text(c,inOther?"Прочее":"Все приложения",112,105,48,Color.WHITE,medium);text(c,inOther?"← Все приложения":"↑ Основной экран",1470,102,28,0xffbec8d9,light);int row=extraIndex/6;int first=Math.max(0,row-2)*6;for(int i=first;i<Math.min(extras.size(),first+18);i++){Entry entry=extras.get(i);card(c,entry.name,entry.icon,112+(i%6)*285,190+((i-first)/6)*270,i==extraIndex,fancy);}if(extras.isEmpty())text(c,loadingApps?"Загрузка приложений…":"Папка пуста",112,300,36,0xffbec8d9,light);text(c,moving?"Перемещение: стрелки · OK — сохранить · Back — отмена":"Удерживайте OK — переместить или убрать в «Прочее»",112,1030,23,0xffbec8d9,light);text(c,(extras.isEmpty()?"0":(extraIndex+1)+"")+" / "+extras.size(),1690,1030,24,0xffbec8d9,light);
- }else{String[] quickNames={"Источники","Сеть · "+network+(networkTransport==2&&!wifiSsid.isEmpty()?" · "+wifiSsid:"")+(networkTransport==2?wifiLevel>=0?" · сигнал "+wifiLevel+"/4":" · сигнал неизвестен":"")+(speed==null?"":speed.label()),"Настройки","Google · профиль",vpnToggle.pending?(vpnToggle.target?"VPN · подключение…":"VPN · отключение…"):!vpnKnown?"VPN · состояние неизвестно":vpnActive?"VPN включён · нажмите для отключения":"VPN выключен · нажмите для подключения","AI · подобрать фильм","Диспетчер задач"};for(int i=0;i<quickCount();i++){float x=1632-quickCount()*112+i*112;boolean focused=top&&topIndex==i;r.set(x,55,x+96,151);p.setStyle(Paint.Style.FILL);p.setColor(PANEL_BACKGROUND);c.drawRoundRect(r,28,28,p);p.setColor(focused?0xffc3dcff:0xffe1e6ef);p.setStrokeWidth(focused?3:2);p.setStyle(Paint.Style.STROKE);if(focused)c.drawRoundRect(r,28,28,p);drawQuickIcon(c,quickAction(i),x+48,103);p.setStyle(Paint.Style.FILL);}if(top){p.setTextAlign(Paint.Align.RIGHT);text(c,quickNames[quickAction(topIndex)],1616,196,27,Color.WHITE,medium);p.setTextAlign(Paint.Align.LEFT);}
+ }else{String[] quickNames={"Источники","Сеть · "+network+(networkTransport==2&&!wifiSsid.isEmpty()?" · "+wifiSsid:"")+(networkTransport==2?wifiLevel>=0?" · сигнал "+wifiLevel+"/4":" · сигнал неизвестен":"")+(speed==null?"":speed.label()),"Настройки","Google · профиль",vpnToggle.pending?(vpnToggle.target?"VPN · подключение…":"VPN · отключение…"):!vpnKnown?"VPN · состояние неизвестно":vpnActive?"VPN включён · нажмите для отключения":"VPN выключен · нажмите для подключения","AI · подобрать фильм","Диспетчер задач"};for(int i=0;i<quickCount();i++){float x=1632-quickCount()*112+i*112;boolean focused=top&&topIndex==i;r.set(x,55,x+96,151);p.setStyle(Paint.Style.FILL);p.setColor(PANEL_BACKGROUND);c.drawRoundRect(r,28,28,p);p.setColor(focused?0xffc3dcff:0xffe1e6ef);p.setStrokeWidth(focused?3:2);p.setStyle(Paint.Style.STROKE);if(focused)c.drawRoundRect(r,28,28,p);drawQuickIcon(c,quickAction(i),x+48,103);p.setStyle(Paint.Style.FILL);}if(top){p.setTextAlign(Paint.Align.RIGHT);String hint=quickNames[quickAction(topIndex)];
+  p.setTextSize(27);p.setTypeface(medium);
+  int size=quickAction(topIndex)==1?Math.min(27,(int)(1500f*27/Math.max(1,p.measureText(hint)))):27;
+  text(c,hint,1616,196,size,Color.WHITE,medium);p.setTextAlign(Paint.Align.LEFT);}
 
  text(c,clock,64,410,280,Color.WHITE,light);text(c,date,84,470,32,0xffced6e0,light);String[] w=weather.split("\n");for(int k=0;k<w.length;k++){if(k==1){int kind=prefs.getInt("weather_kind",WeatherState.legacy(w[k]));text(c,w[k],134,606,27,0xffe1e6ef,light);WeatherIcon.inline(c,kind,prefs.getBoolean("weather_night",false),84,606,38,0xffe1e6ef,p,w[k]);try{double wind=Double.parseDouble(prefs.getString("weather_wind","NaN"));if(wind>=10){float wx=146+p.measureText(w[k]);String windText=String.format(new Locale("ru"),"%.0f м/с",wind);text(c,windText,wx+46,606,23,0xffe1e6ef,light);WeatherIcon.inline(c,WeatherState.WIND,false,wx,606,36,0xffe1e6ef,p,windText);}}catch(Exception ignored){}}else text(c,k==2?w[k]+" · "+weatherStamp():w[k],84,566+k*40,k==0?36:CAPTION_SIZE,k==0?0xffe1e6ef:0x80e1e6ef,light);}
  drawYoutube(c);drawStats(c);rates(c);for(int i=0;i<pkgs.length;i++)card(c,names[i],icons[i],AppArrangement.homeLeft(pkgs.length)+i*285,716,i==selected&&!top,fancy);if(pkgs.length==0)text(c,"↓ Выберите приложения в нижнем списке",580,825,32,0xffbec8d9,light);text(c,moving?"Перемещение: ← → · OK — сохранить · Back — отмена":"↓ Все приложения   ·   Долгий ОК — Вспомогательное меню",480,1030,23,0xffbec8d9,light);}

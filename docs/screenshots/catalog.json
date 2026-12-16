@@ -463,6 +463,16 @@
       "masks": []
     },
     {
+      "id": "network-speed",
+      "priority": "P2",
+      "kind": "owner",
+      "title": "Скорость до сервера — только синтетическая сеть без персональных данных",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "local-watch-history",
       "priority": "P3",
       "kind": "owner",

@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 A='{http://schemas.android.com/apk/res/android}'
 SERVER=['cinema_contract.py','portable_server.py','api_relay.py','us_api_worker.py','weather_gateway.py','tmdb_proxy.py','device_auth.py','device_status.py','movie_contract.py','chat_contract.py','transcription.py','dream_media.py','speed_probe.py']
 SCRIPTS=['package-universal.py','build-proskurnin-preview.py','build-proskurnin-remote.py','launcher_profiles.py','provision-universal.py','provision-xiaomi-preview-api.py','prepare-remote-tls.py','prepare-dream-catalog.py']
-TESTS=['HomeGestureTest.java','test_release_notes.py','SberWakePolicyTest.java','CinemaEvidenceTest.java','CinemaMatchTest.java','CinemaPackagesTest.java','LocalWatchPolicyTest.java','CinemaCardTest.java','test_cinema_contract.py','ConversationTurnTest.java','WatchPeriodTest.java','test_device_auth.py','test_launcher_profiles.py','test_movie_contract.py','test_preview_provision.py','test_transcription.py','test_universal.py','ApiEndpointTest.java','HomeRoutePolicyTest.java','MiPressGestureTest.java','DeviceTelemetryTest.java','BannerShineStateTest.java','CurrencyConfigTest.java','BackgroundConfigTest.java','StartupLoadPlanTest.java','TvPresenceTest.java','test_device_status.py']
+TESTS=['SpeedPolicyTest.java','HomeGestureTest.java','test_release_notes.py','SberWakePolicyTest.java','CinemaEvidenceTest.java','CinemaMatchTest.java','CinemaPackagesTest.java','LocalWatchPolicyTest.java','CinemaCardTest.java','test_cinema_contract.py','ConversationTurnTest.java','WatchPeriodTest.java','test_device_auth.py','test_launcher_profiles.py','test_movie_contract.py','test_preview_provision.py','test_transcription.py','test_universal.py','ApiEndpointTest.java','HomeRoutePolicyTest.java','MiPressGestureTest.java','DeviceTelemetryTest.java','BannerShineStateTest.java','CurrencyConfigTest.java','BackgroundConfigTest.java','StartupLoadPlanTest.java','TvPresenceTest.java','test_device_status.py']
 
 def sha(data):return hashlib.sha256(data).hexdigest()
 def main():
@@ -20,6 +20,8 @@ def main():
     sdk=Path(os.environ.get('ANDROID_SDK_ROOT',str(Path.home()/'Library/Android/sdk')));bt=sdk/'build-tools/35.0.0'
     java=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path(subprocess.check_output(['/usr/libexec/java_home'],text=True).strip())/'bin' if Path('/usr/libexec/java_home').exists() else Path(shutil.which('javac')).resolve().parent
     with tempfile.TemporaryDirectory() as tmp:
+        run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/SpeedPolicy.java',ROOT/'tests/SpeedPolicyTest.java'])
+        run([java/'java','-cp',tmp,'local.proskurnin.preview.SpeedPolicyTest'])
         run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/ApiEndpoint.java',ROOT/'tests/ApiEndpointTest.java'])
         run([java/'java','-cp',tmp,'local.proskurnin.preview.ApiEndpointTest'])
         run([java/'javac','-d',tmp,ROOT/'builds/proskurnin-preview-v1/app/src/local/proskurnin/preview/HomeRoutePolicy.java',ROOT/'tests/HomeRoutePolicyTest.java'])
