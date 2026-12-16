@@ -9,7 +9,16 @@ final class ApiClient {
  }
  static JSONObject request(Context context,String endpoint,JSONObject body)throws Exception{return request(context,endpoint,body,null);}
  static JSONObject request(Context context,String endpoint,JSONObject body,android.os.CancellationSignal cancel)throws Exception{
-  if(!endpoint.startsWith("youtube/channel?interval=")&&!endpoint.equals("ai/movies")&&!endpoint.equals("ai/cinema")&&!endpoint.equals("ai/chat")&&!endpoint.equals("ai/speech")&&!endpoint.startsWith("tmdb/")&&!endpoint.equals("dream/catalog"))throw new IOException("API");
+  // 16.12.2026: remember the last result per API group for the presence report (TvPresence); the report itself is not counted.
+  String group=ApiHealth.group(endpoint);long started=System.currentTimeMillis();
+  try{JSONObject result=send(context,endpoint,body,cancel);
+   // A cached answer served because the provider failed (stale=true, as MainActivity shows it) is not healthy.
+   boolean stale=result.optBoolean("stale",false);
+   ApiHealth.record(group,!stale,stale?ApiHealth.staleCode(result.optString("error","")):"",System.currentTimeMillis(),System.currentTimeMillis()-started);return result;}
+  catch(Exception e){if(cancel==null||!cancel.isCanceled())ApiHealth.record(group,false,ApiHealth.code(e),System.currentTimeMillis(),System.currentTimeMillis()-started);throw e;}
+ }
+ private static JSONObject send(Context context,String endpoint,JSONObject body,android.os.CancellationSignal cancel)throws Exception{
+  if(!endpoint.equals("device/status")&&!endpoint.startsWith("youtube/channel?interval=")&&!endpoint.equals("ai/movies")&&!endpoint.equals("ai/cinema")&&!endpoint.equals("ai/chat")&&!endpoint.equals("ai/speech")&&!endpoint.startsWith("tmdb/")&&!endpoint.equals("dream/catalog"))throw new IOException("API");
   JSONObject config=privateJson(context,"api-client.json");String base=config.getString("base_url");
   ApiEndpoint.validate(base);
   HttpURLConnection c=(HttpURLConnection)new URL(base+endpoint).openConnection();

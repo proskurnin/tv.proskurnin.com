@@ -108,6 +108,7 @@ WantedBy=multi-user.target
     put(RU,'/opt/proskurnin-api/speed_probe.py',(ROOT/'speed_probe.py').read_text())
     put(RU,'/opt/proskurnin-api/dream_media.py',(ROOT/'dream_media.py').read_text())
     put(RU,'/opt/proskurnin-api/device_auth.py',(ROOT/'device_auth.py').read_text())
+    put(RU,'/opt/proskurnin-api/device_status.py',(ROOT/'device_status.py').read_text())
     put(RU,'/opt/proskurnin-api/api_relay.py',(ROOT/'api_relay.py').read_text())
     extra_devices=json.loads(remote(RU,"python3 -c 'import json,pathlib;p=pathlib.Path(\"/etc/proskurnin-api/relay.json\");print(json.dumps(json.loads(p.read_text()).get(\"device_auth_hashes\",{}) if p.exists() else {}))'"))
     put(RU,'/etc/proskurnin-api/relay.json',json.dumps({'device_auth_hashes':extra_devices,'device_auth_sha256':hashlib.sha256(('Bearer '+device).encode()).hexdigest(),'relay_authorization':'Bearer '+relay,'tmdb_credential':settings.secrets['TMDB_READ_ACCESS_TOKEN']}),0o640)
@@ -146,6 +147,7 @@ WantedBy=multi-user.target
     snippet+='location ^~ /tv-api/v1/tmdb/ {\n    limit_req zone=proskurnin_tmdb burst=20 nodelay;\n    limit_req_status 429;\n    client_max_body_size 1k;\n    limit_except GET { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_read_timeout 20s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
     snippet+='location ^~ /tv-api/v1/dream/ {\n    limit_except GET { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_buffering off;\n    proxy_read_timeout 30s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
     snippet+='location = /tv-api/v1/network/speed {\n    limit_except GET { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_buffering off;\n    gzip off;\n    proxy_read_timeout 12s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
+    snippet+='location = /tv-api/v1/device/status {\n    limit_req zone=proskurnin_yt burst=6 nodelay;\n    limit_req_status 429;\n    client_max_body_size 4k;\n    limit_except GET POST { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_read_timeout 10s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
     put(RU,'/etc/nginx/snippets/proskurnin-api-relay.conf',snippet)
     remote(RU,'python3 -',"from pathlib import Path\np=Path('/etc/nginx/sites-available/ru01-placeholder.conf')\ns=p.read_text()\nneedle='    ssl_protocols TLSv1.2 TLSv1.3;'\nline='    include /etc/nginx/snippets/proskurnin-api-relay.conf;'\nassert s.count(needle)==1\nif line not in s:p.write_text(s.replace(needle,needle+'\\n'+line))\n")
     try:

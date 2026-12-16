@@ -15,6 +15,7 @@ public class HomeKeyService extends AccessibilityService {
  void launchAi(boolean dialog,String trigger){try{startActivity(new Intent(this,dialog?AssistantActivity.class:MovieActivity.class).putExtra("auto_voice",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));android.util.Log.i("ProskurninHomeKeys","Mi "+trigger+" -> "+(dialog?"AI dialog":"AI movies"));}catch(Exception e){android.util.Log.w("ProskurninHomeKeys","Mi AI launch failed");}}
  @Override protected void onServiceConnected(){
   super.onServiceConnected();current=this;reset();
+  TvPresence.start(this);
   if(!UniversalProfile.enabled(this))return;
   android.content.pm.ResolveInfo home=UniversalProfile.alternativeHome(this);
   if(home!=null){stockPackage=home.activityInfo.packageName;stockActivity=home.activityInfo.name;
