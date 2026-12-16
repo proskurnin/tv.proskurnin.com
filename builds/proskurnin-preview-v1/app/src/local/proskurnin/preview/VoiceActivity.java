@@ -22,12 +22,13 @@ abstract class VoiceActivity extends Activity {
   StateListDrawable d=new StateListDrawable();int base=enabled?0xff20352d:0xff39282d;
   d.addState(new int[]{android.R.attr.state_focused},panel(enabled?0xff314e40:0xff523940,enabled?0xffbfdcc9:0xffdec0c5));d.addState(new int[]{},panel(base,0));button.setBackground(d);button.setTextColor(enabled?0xffb4d6be:0xffdbb6bc);
  }
- protected void onResume(){super.onResume();phoneQuery();if(getIntent().getBooleanExtra("auto_voice",false)){getIntent().removeExtra("auto_voice");handler.postDelayed(()->{if(alive&&hasWindowFocus())voice();},450);}}
- protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);phoneQuery();if(intent.getBooleanExtra("auto_voice",false)){intent.removeExtra("auto_voice");if(listening)stopVoice();handler.postDelayed(()->{if(alive&&hasWindowFocus())voice();},250);}}
- void phoneQuery(){String text=getIntent().getStringExtra("phone_query");if(text==null)return;getIntent().removeExtra("phone_query");if(text.trim().length()<2||text.length()>512)return;handler.post(()->{if(alive&&!busy){if(listening)stopVoice();input.setText(text);submit();}});}
+ boolean resumed;
+ protected void onResume(){super.onResume();resumed=true;phoneQuery();if(getIntent().getBooleanExtra("auto_voice",false)){getIntent().removeExtra("auto_voice");handler.postDelayed(()->{if(alive&&resumed&&!busy&&!listening&&hasWindowFocus())voice();},450);}}
+ protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);phoneQuery();if(intent.getBooleanExtra("auto_voice",false)){intent.removeExtra("auto_voice");if(listening)stopVoice();handler.postDelayed(()->{if(alive&&resumed&&!busy&&!listening&&hasWindowFocus())voice();},250);}}
+ void phoneQuery(){String text=getIntent().getStringExtra("phone_query");if(text==null)return;getIntent().removeExtra("phone_query");if(text.trim().length()<2||text.length()>512)return;handler.post(()->{if(alive&&resumed&&!busy){if(listening)stopVoice();input.setText(text);submit();}});}
  void voice(){
   if(listening){stopVoice();status.setText("Голосовой ввод отменён");return;}
-  if(busy){status.setText("Дождитесь завершения подбора");return;}
+  if(busy){status.setText("Дождитесь завершения запроса");return;}
   if(!android.speech.SpeechRecognizer.isRecognitionAvailable(this)){status.setText("Нет службы распознавания речи. Доступен ввод текста.");return;}
   if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},502);return;}
   final int session=++speechGeneration;listening=true;voiceButton.setText("Стоп голос");status.setText("Подключаем микрофон…");
@@ -40,13 +41,21 @@ abstract class VoiceActivity extends Activity {
     public void onRmsChanged(float rms){}public void onBufferReceived(byte[] b){}
     public void onEndOfSpeech(){if(current())status.setText("Распознаю фразу…");}
     public void onError(int error){if(!current())return;stopVoice();android.util.Log.i("ProskurninVoice","error="+error);if(!retryVoice(error))status.setText(voiceError(error));}
-    public void onResults(Bundle results){if(!current())return;ArrayList<String> phrases=results==null?null:results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);stopVoice();boolean valid=phrases!=null&&!phrases.isEmpty()&&phrases.get(0)!=null&&!phrases.get(0).trim().isEmpty();android.util.Log.i("ProskurninVoice","result="+(valid?"received":"empty"));if(valid){input.setText(phrases.get(0).trim());submit();}else if(!retryVoice(7))status.setText("Речь не распознана. Нажмите «Голос» и повторите.");}
+    public void onResults(Bundle results){if(!current())return;ArrayList<String> phrases=results==null?null:results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);stopVoice();String phrase=firstPhrase(phrases);if(!phrase.isEmpty()){input.setText(phrase);submit();}else if(!retryVoice(7))status.setText("Речь не распознана. Нажмите «Голос» и повторите.");}
     public void onPartialResults(Bundle results){if(!current()||results==null)return;ArrayList<String> phrases=results.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);if(phrases!=null&&!phrases.isEmpty())status.setText("Слышу: «"+phrases.get(0)+"»");}
     public void onEvent(int type,Bundle params){}
    });
-   Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ru-RU").putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
+   Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ru-RU").putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3);
    speechTimeout=()->{if(session==speechGeneration&&listening){stopVoice();if(retryVoice(6))return;status.setText("Распознавание заняло слишком долго. Проверьте сеть и повторите.");}};handler.postDelayed(speechTimeout,25000);recognizer.startListening(intent);
   }catch(Exception e){stopVoice();status.setText("Не удалось запустить микрофон. Проверьте разрешение и службу распознавания.");}
+ }
+ static String firstPhrase(ArrayList<String> phrases){
+  if(phrases!=null)for(String text:phrases){
+   if(text==null)continue;
+   String clean=text.replaceAll("(?i)<unk>", " ").trim();
+   if(clean.length()>=2&&!"unk".equalsIgnoreCase(clean))return clean;
+  }
+  return "";
  }
  boolean retryVoice(int error){return false;}
  String voiceError(int error){switch(error){case 1:case 2:return "Распознаватель недоступен по сети. Повторите позже или введите текст.";case 3:return "Нет звука с микрофона. Проверьте подключение пульта.";case 6:case 7:return "Речь не распознана. Нажмите «Голос» и повторите.";case 8:return "Микрофон занят. Закройте другой голосовой поиск и повторите.";case 9:return "Разрешите доступ к микрофону в настройках приложения.";default:return "Ошибка распознавания ("+error+"). Нажмите «Голос» для повтора.";}}
@@ -54,6 +63,6 @@ abstract class VoiceActivity extends Activity {
  public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);if(request==502)status.setText(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED?"Микрофон разрешён. Нажмите «Голос», когда будете готовы.":"Микрофон не разрешён. Доступен ввод текста.");}
 
  public void onBackPressed(){if(listening){stopVoice();status.setText("Голосовой ввод отменён");return;}super.onBackPressed();}
- protected void onPause(){if(listening){stopVoice();status.setText("Голосовой ввод остановлен");}super.onPause();}
+ protected void onPause(){resumed=false;if(listening){stopVoice();status.setText("Голосовой ввод остановлен");}super.onPause();}
  protected void onDestroy(){alive=false;stopVoice();handler.removeCallbacksAndMessages(null);super.onDestroy();}
 }

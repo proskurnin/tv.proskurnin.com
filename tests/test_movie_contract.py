@@ -5,6 +5,34 @@ from movie_contract import validate,verified,permits_alternative
 from tmdb_proxy import validate as tmdb_validate,InvalidRequest
 class MovieContract(unittest.TestCase):
  def candidate(self):return dict(id=1,title='Черепаха',original_title='Turtle',year='2009',runtime=80,overview='A sea turtle travels across the ocean.',keywords=['sea turtle'],genres=['Documentary'],original_language='en')
+ def test_limits_and_exclusions(self):
+  from movie_contract import metadata_matches
+  for limit in ['до полутора часов','до 1 часа 30 минут','не дольше 90 мин','максимум 90 минут']:
+   self.assertTrue(metadata_matches(limit,dict(self.candidate(),runtime=90)))
+   for runtime in (0,91):self.assertFalse(metadata_matches(limit,dict(self.candidate(),runtime=runtime)))
+  self.assertTrue(metadata_matches('после 2008 года до двух часов',self.candidate()))
+  self.assertFalse(metadata_matches('до 2009 года',self.candidate()))
+  self.assertFalse(metadata_matches('после 2009 года',self.candidate()))
+  self.assertFalse(metadata_matches('без ужасов',dict(self.candidate(),genres=['ужасы'])))
+  self.assertFalse(metadata_matches('без боевиков',dict(self.candidate(),genres=['Action'])))
+ def test_collection_proxy(self):
+  from tmdb_proxy import Tmdb
+  import json
+  self.assertEqual(tmdb_validate('/collection/7','language=ru-RU'),('https://api.themoviedb.org/3/collection/7?language=ru-RU',False))
+  for path,query in [('/collection/0','language=ru-RU'),('/collection/7/parts','language=ru-RU'),('/collection/7','language=ru-RU&url=x')]:
+   with self.assertRaises(InvalidRequest):tmdb_validate(path,query)
+  proxy=Tmdb('placeholder')
+  proxy.fetch=lambda *args:(b'{"belongs_to_collection":{"id":7}}','application/json')
+  self.assertTrue(json.loads(proxy.get('/movie/1','language=ru-RU')[0])['collection_lookup'])
+ def test_spoken_copy_only(self):
+  from us_api_worker import web_answer
+  raw='🎬 **Ответ** [1].\n- [Текст](https://example.org) https://example.org'
+  start=raw.index('[1]')
+  annotation=dict(type='url_citation',start_index=start,end_index=start+3,url='https://example.org')
+  answer,spoken,citations,sources=web_answer(dict(output=[dict(content=[dict(type='output_text',text=raw,annotations=[annotation])])]))
+  self.assertEqual(answer,raw)
+  self.assertEqual(citations[0]['start'],start+1)
+  self.assertEqual(spoken,'🎬 Ответ. Текст')
  def test_no_invented_or_duplicate_ids(self):
   for ids in ([2],[1,1]):
    with self.assertRaises(ValueError):verified({'matches':[dict(topic_role='central',id=i,reason='Фильм про черепаху',evidence='sea turtle') for i in ids]},[self.candidate()])

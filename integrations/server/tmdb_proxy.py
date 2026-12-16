@@ -13,6 +13,9 @@ def validate(path,query):
  if re.fullmatch(r'/movie/[0-9]{1,10}/watch/providers',path):
   if query:raise InvalidRequest()
   return 'https://api.themoviedb.org/3'+path+'?',False
+ if re.fullmatch(r'/collection/[1-9][0-9]{0,9}',path):
+  if query!='language=ru-RU':raise InvalidRequest()
+  return 'https://api.themoviedb.org/3'+path+'?language=ru-RU',False
  if not re.fullmatch(r'/(search/movie|discover/movie|movie/[0-9]{1,10})',path):raise InvalidRequest()
  try:q=urllib.parse.parse_qs(query,keep_blank_values=True,strict_parsing=True,max_num_fields=12)
  except ValueError:raise InvalidRequest() from None
@@ -51,6 +54,11 @@ class Tmdb:
    self.retry[poster]=now+60
    fallback='http://127.0.0.1:18888/v1/tmdb'+path+('?' +query if query else '')
    body,kind=self.fetch(fallback,{'Authorization':self.relay},poster,10);route='us'
+  if re.fullmatch(r'/movie/[0-9]{1,10}',path):
+   movie=json.loads(body)
+   if movie.get('belongs_to_collection'):
+    movie['collection_lookup']=True
+    body=json.dumps(movie,ensure_ascii=False,separators=(',',':')).encode()
   with self.lock:
    self.cache[key]=(time.monotonic()+(86400 if poster else 3600),body,kind,route)
    while len(self.cache)>128 or sum(len(v[1]) for v in self.cache.values())>16777216:self.cache.popitem(last=False)

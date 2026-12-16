@@ -483,6 +483,26 @@
       "masks": []
     },
     {
+      "id": "movie-series",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Три части по порядку · movie_back_to_future",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "assistant-wait",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Пауза перед следующим вопросом · assistant_evening",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "movie-detail",
       "priority": "P3",
       "kind": "owner",
