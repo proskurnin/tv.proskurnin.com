@@ -503,6 +503,46 @@
       "masks": []
     },
     {
+      "id": "home-effects",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Эффекты и звуки",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "tube-demo",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Кинескоп · только локальное демо без Power",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "subscriber-demo",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Демо подписчика · закрыть QR и любые личные данные перед публикацией",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "subscriber-settings",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Настройки поздравления YouTube",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "movie-detail",
       "priority": "P3",
       "kind": "owner",

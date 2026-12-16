@@ -94,6 +94,8 @@ class Handler(BaseHTTPRequestHandler):
         start=time.monotonic();status=503;result={'error':'us_worker_unavailable'}
         try:
             request=urllib.request.Request('http://127.0.0.1:18888'+path,data=body,headers={'Authorization':self.server.config['relay_authorization'],'Content-Type':'application/json'},method=method)
+            if method=='GET' and self.headers.get('X-TV-Subscribers')=='1':
+                request.add_header('X-TV-Subscribers','1')
             with urllib.request.urlopen(request,timeout=45) as response:
                 limit=1500000 if path.endswith("/speech") else 1048576
                 raw=response.read(limit+1)

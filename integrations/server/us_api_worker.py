@@ -75,10 +75,72 @@ def web_answer(response):
 
 MOVIE_SCHEMA=PICK_SCHEMA
 
+def subscriber_feed(response,now):
+    if not isinstance(response.get('items'),list):raise ValueError()
+    items={}
+    for item in response['items'][:50]:
+        try:
+            snippet=item['snippet']
+            if snippet['resourceId']['channelId']!='UCIJ1iB_5TQf-NUCkzrvXn4w':continue
+            at=int(datetime.fromisoformat(snippet['publishedAt'].replace('Z','+00:00')).timestamp())
+            if not now-86400<=at<=now:continue
+            key=item['id']
+            if not isinstance(key,str) or not key:continue
+            ident=hashlib.sha256(key.encode()).hexdigest()
+            sub=item.get('subscriberSnippet') or {}
+            channel=sub.get('channelId','')
+            if not re.fullmatch(r'UC[A-Za-z0-9_-]{22}',channel):channel=''
+            name=re.sub(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]',' ',sub.get('title') or '')
+            items[ident]=dict(id=ident,at=at,name=' '.join(name.split())[:64],channel=channel)
+        except (TypeError,ValueError,KeyError,AttributeError,OverflowError):continue
+    return dict(as_of=int(now),events=sorted(items.values(),key=lambda e:e['at']))
+
 class Worker:
     def __init__(self, config, directory):
         self.config=config;self.directory=Path(directory);self.directory.mkdir(parents=True,exist_ok=True)
         self.youtube_lock=threading.Lock();self.ai_lock=threading.Lock();self.budget_lock=threading.Lock();self.cinema_slots=threading.Semaphore(3);self.cinema_films={};self.cinema_failed={};self.speech_lock=threading.Lock();self.speech_items={}
+        self.sub_lock=threading.Lock()
+        self.sub_until=0
+        self.sub_feed=None
+        self.sub_auth=None
+
+    def subscriber_access(self,now):
+        # The OAuth helper verifies ownership before installing this private file.
+        path=self.directory.parent/'oauth-token.json'
+        stamp=path.stat().st_mtime_ns
+        if self.sub_auth and self.sub_auth[0]==stamp and now+60<self.sub_auth[1]:
+            return self.sub_auth[2]
+        auth=json.loads(path.read_text())
+        if 'https://www.googleapis.com/auth/youtube.readonly' not in auth['scope'].split():
+            raise ApiError('oauth_required')
+        if auth.get('expires_at',0)<=now+60:
+            fields={key:auth[key] for key in ('client_id','client_secret','refresh_token')}
+            fields['grant_type']='refresh_token'
+            req=urllib.request.Request('https://oauth2.googleapis.com/token',data=urllib.parse.urlencode(fields).encode())
+            with urllib.request.build_opener(NoRedirect).open(req,timeout=3) as response:
+                auth=json.loads(response.read(16384))
+            auth['expires_at']=now+int(auth['expires_in'])
+        self.sub_auth=(stamp,auth['expires_at'],auth['access_token'])
+        return auth['access_token']
+
+    def subscribers(self):
+        # Never write names, subscription identifiers or channel links to the counter cache.
+        with self.sub_lock:
+            now=time.time()
+            if now<self.sub_until:return self.sub_feed
+            self.sub_until=now+300
+            self.sub_feed=None
+            try:
+                token=self.subscriber_access(now)
+                query=urllib.parse.urlencode(dict(part='snippet,subscriberSnippet',myRecentSubscribers='true',
+                    maxResults=50,fields='items(id,snippet(publishedAt,resourceId/channelId),subscriberSnippet(title,channelId))'))
+                response=request_json('https://www.googleapis.com/youtube/v3/subscriptions?'+query,
+                                      {'Authorization':'Bearer '+token},timeout=4)
+                self.sub_feed=subscriber_feed(response,now)
+            except (OSError,ValueError,TypeError,KeyError,AttributeError,ApiError):
+                self.sub_auth=None
+            return self.sub_feed
+
     def youtube_trend(self,data,now):
         path=self.directory/'youtube-days.json'
         try:days=json.loads(path.read_text())
@@ -372,7 +434,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path!='/v1/youtube/channel':self.reply(404,{'error':'unknown_api'});return
             q=urllib.parse.parse_qs(u.query,strict_parsing=True)
             if set(q)-{'interval'}:raise ApiError('invalid_parameters')
-            result=self.server.worker.youtube(int(q.get('interval',['300'])[0]));self.reply(200,result)
+            result=self.server.worker.youtube(int(q.get('interval',['300'])[0]))
+            if self.headers.get('X-TV-Subscribers')=='1' and not result.get('stale'):
+                result['subscribers']=self.server.worker.subscribers()
+            self.reply(200,result)
         except (ValueError,ApiError) as e:self.reply(503,{'error':e.code if isinstance(e,ApiError) else 'invalid_parameters'})
     def do_POST(self):
         if not self.authorized():return

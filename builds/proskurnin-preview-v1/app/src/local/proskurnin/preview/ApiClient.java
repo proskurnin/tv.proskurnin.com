@@ -25,7 +25,10 @@ final class ApiClient {
   try{if(cancel!=null){cancel.throwIfCanceled();cancel.setOnCancelListener(()->{
     if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())new Thread(c::disconnect,"api-disconnect").start();
     else c.disconnect();
-   });}c.setConnectTimeout(5000);c.setReadTimeout(body==null?18000:45000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+config.getString("token"));
+   });}
+   if(endpoint.startsWith("youtube/channel?")&&context.getSharedPreferences("preview",0).getBoolean("sub_enabled",true))
+    c.setRequestProperty("X-TV-Subscribers","1");
+   c.setConnectTimeout(5000);c.setReadTimeout(body==null?18000:45000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+config.getString("token"));
    if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}}
    int status=c.getResponseCode();InputStream source=status==200?c.getInputStream():c.getErrorStream();ByteArrayOutputStream b=new ByteArrayOutputStream();
    if(source!=null)try(InputStream in=source){byte[] bytes=new byte[4096];int n;while((n=in.read(bytes))!=-1){if(b.size()+n>(endpoint.equals("ai/speech")?1500000:262144))throw new IOException("LIMIT");b.write(bytes,0,n);}}
