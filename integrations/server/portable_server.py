@@ -3,7 +3,7 @@
 import argparse,hashlib,json,os,secrets,signal,threading
 from pathlib import Path
 from http.server import ThreadingHTTPServer
-import api_relay,us_api_worker,weather_gateway,dream_media
+import api_relay,us_api_worker,weather_gateway,dream_media,device_status
 from tmdb_proxy import Tmdb
 
 def digest(value):return hashlib.sha256(value.encode()).hexdigest()
@@ -38,7 +38,7 @@ def servers(directory,role):
         s.auth_hash=cfg['relay_auth_sha256'];s.worker=us_api_worker.Worker(cfg,directory/'cache-worker');s.tmdb=Tmdb(cfg['tmdb_credential']);result.append(s)
     if role in ('all','gateway'):
         cfg=load(directory,'relay.json');s=ThreadingHTTPServer(('127.0.0.1',18788),api_relay.Handler)
-        s.config=cfg;s.tmdb=Tmdb(cfg['tmdb_credential'],cfg['relay_authorization']);result.append(s)
+        s.config=cfg;s.tmdb=Tmdb(cfg['tmdb_credential'],cfg['relay_authorization']);s.status=device_status.Store();result.append(s)
         api_relay.dream_media=lambda path:dream_media.resolve(path,directory/'dream-media')
         cfg=load(directory,'weather.json');s=ThreadingHTTPServer(('127.0.0.1',18787),weather_gateway.Handler)
         s.token_hash=cfg['device_token_sha256'];s.device_hashes=cfg.get('device_token_hashes',{});s.cache=weather_gateway.WeatherCache(directory/'cache-weather',cfg['cache_seconds']);result.append(s)

@@ -22,6 +22,7 @@ final class TvPresence {
  final Handler handler=new Handler(Looper.getMainLooper());
  final ExecutorService net=Executors.newSingleThreadExecutor();
  long screenOnAt=SystemClock.elapsedRealtime();
+ long lastSessionS;
  boolean on;
  final Runnable beat=new Runnable(){public void run(){if(!on)return;send("beat",0);handler.postDelayed(this,BEAT_MS);}};
  final BroadcastReceiver screen=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
@@ -38,7 +39,7 @@ final class TvPresence {
   if(pm==null||pm.isInteractive())screenOn();
  }
  void screenOn(){if(on)return;on=true;screenOnAt=SystemClock.elapsedRealtime();handler.removeCallbacks(beat);send("on",0);handler.postDelayed(beat,BEAT_MS);}
- void screenOff(){if(!on)return;on=false;handler.removeCallbacks(beat);send("off",0);}
+ void screenOff(){if(!on)return;lastSessionS=(SystemClock.elapsedRealtime()-screenOnAt)/1000;on=false;handler.removeCallbacks(beat);send("off",0);}
  void send(final String event,final int attempt){
   net.execute(()->{
    boolean ok=false;
@@ -57,7 +58,7 @@ final class TvPresence {
   h.put("profile",UniversalProfile.enabled(app)?"universal":PreviewProfile.enabled(app)?"preview":"standard");
   h.put("model",cut(Build.MODEL,40));
   long now=SystemClock.elapsedRealtime();
-  h.put("uptime_s",now/1000);h.put("screen_on_s",on?(now-screenOnAt)/1000:0);
+  h.put("uptime_s",now/1000);h.put("screen_on_s",on?(now-screenOnAt)/1000:"off".equals(event)?lastSessionS:0);
   h.put("home_service",HomeKeyService.current!=null);
   String acc=android.provider.Settings.Secure.getString(app.getContentResolver(),"enabled_accessibility_services");
   h.put("voice_service",TvPresencePolicy.serviceEnabled(acc,pkg,"VoiceKeyService"));

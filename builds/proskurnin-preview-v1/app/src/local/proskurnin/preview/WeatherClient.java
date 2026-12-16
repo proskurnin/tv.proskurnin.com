@@ -10,7 +10,7 @@ final class WeatherClient {
  static Result first(List<Source> sources,Alive alive)throws Exception{for(Source s:sources){if(!alive.get())throw new InterruptedException();try{return s.fetch();}catch(InterruptedException e){throw e;}catch(Exception e){android.util.Log.w("ProskurninWeather","Provider unavailable: "+e.getClass().getSimpleName());}}throw new IOException("All providers unavailable");}
  static Result fetch(File configFile,boolean serverEnabled,Alive alive)throws Exception{
   ArrayList<Source> sources=new ArrayList<>();
-  if(!serverEnabled){sources.add(()->openMeteo());sources.add(()->wttr());return first(sources,alive);}
+  if(!serverEnabled){sources.add(()->openMeteo());sources.add(()->wttr());return recorded(sources,alive);}
   if(configFile.length()>16384)throw new IOException("Routing file too large");
   ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=PreviewApiConfigProvider.FILE.equals(configFile.getName())?new android.util.AtomicFile(configFile).openRead():new FileInputStream(configFile)){byte[] b=new byte[1024];int n;while((n=in.read(b))!=-1){if(out.size()+n>16384)throw new IOException("Routing file too large");out.write(b,0,n);}}
   JSONObject parsed=new JSONObject(out.toString("UTF-8"));
@@ -24,6 +24,10 @@ final class WeatherClient {
    final String fallback=config.getJSONObject("fallback_routes").optString(provider,"");
    if(!fallback.isEmpty()&&!fallback.equals(route))sources.add(()->routed(provider,fallback,config));
   }
+  return recorded(sources,alive);
+ }
+ /** 16.12.2026: last weather result (server or direct providers) for the presence report. */
+ static Result recorded(List<Source> sources,Alive alive)throws Exception{
   long started=System.currentTimeMillis();
   try{Result r=first(sources,alive);ApiHealth.record("weather",true,"",System.currentTimeMillis(),System.currentTimeMillis()-started);return r;}
   catch(InterruptedException e){throw e;}
