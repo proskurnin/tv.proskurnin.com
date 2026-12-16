@@ -183,7 +183,23 @@ public class MainActivity extends Activity {
  android.view.View versionTitle(String title){
   android.widget.LinearLayout box=new android.widget.LinearLayout(this);box.setOrientation(1);float density=getResources().getDisplayMetrics().density;int pad=Math.round(24*density);box.setPadding(pad,pad,pad,Math.round(10*density));
   android.widget.TextView heading=new android.widget.TextView(this);heading.setText(title);heading.setTextSize(22);box.addView(heading);
-  android.widget.TextView version=new android.widget.TextView(this);version.setTextSize(12);version.setTextColor(0xff9ba9bb);try{android.content.pm.PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);version.setText("Proskurnin TV · "+info.versionName+"\nУстановлена "+new SimpleDateFormat("dd.MM.yyyy HH:mm",new Locale("ru")).format(new Date(info.lastUpdateTime)));}catch(Exception e){version.setText("Версия недоступна");}box.addView(version);return box;
+  TextView version=new TextView(this);
+  version.setTextSize(15);
+  version.setTextColor(0xffbcd8f5);
+  version.setBackground(LauncherDialogs.focus(this));
+  version.setPadding(LauncherDialogs.dp(this,10),LauncherDialogs.dp(this,6),
+                     LauncherDialogs.dp(this,10),LauncherDialogs.dp(this,6));
+  try{
+   PackageInfo info=getPackageManager().getPackageInfo(getPackageName(),0);
+   String installed=new SimpleDateFormat("dd.MM.yyyy HH:mm",new Locale("ru")).format(new Date(info.lastUpdateTime));
+   version.setText("Proskurnin TV · "+info.versionName+"   ›   История изменений\nУстановлена "+installed);
+  }catch(PackageManager.NameNotFoundException e){
+   version.setText("История изменений");
+  }
+  version.setFocusable(true);
+  version.setOnClickListener(v->ReleaseNotes.show(this));
+  box.addView(version);
+  return box;
  }
  void settings(){
   if(UniversalProfile.enabled(this)){UniversalProfile.settings(this);return;}

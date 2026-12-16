@@ -256,6 +256,16 @@
       "masks": []
     },
     {
+      "id": "settings-history",
+      "priority": "P2",
+      "kind": "tv",
+      "title": "История изменений лаунчера",
+      "steps": ["HOME", "OPEN_SETTINGS", "UP", "OK"],
+      "expected": ["История изменений", "Текущая версия"],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "settings-appearance",
       "priority": "P2",
       "kind": "tv",

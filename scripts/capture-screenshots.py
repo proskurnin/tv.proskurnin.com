@@ -117,7 +117,7 @@ def validate_public(path, expected_size=None):
 
 
 def effective_masks(spec, data):
-    launcher_backdrop = {"home", "home-app-menu", "rates", "settings", "settings-background", "weather", "settings-appearance", "settings-screensaver", "home-move"}
+    launcher_backdrop = {"home", "home-app-menu", "rates", "settings", "settings-history", "settings-background", "weather", "settings-appearance", "settings-screensaver", "home-move"}
     common = list(data.get("commonMasks", [])) if spec.get("id") in launcher_backdrop else []
     return common + list(spec.get("masks", []))
 
@@ -190,7 +190,7 @@ def nav_open(serial, step):
     seq = {
         "OPEN_MOVIE": ["UP", "OK"],
         "OPEN_ASSISTANT": ["UP", "LONG_OK"],
-        "OPEN_SETTINGS": ["UP"] + ["RIGHT"] * 4 + ["OK"],
+        "OPEN_SETTINGS": ["UP"] + ["RIGHT"] * 5 + ["OK"],
         # These routes start inside the launcher settings dialog opened by
         # OPEN_SETTINGS; do not repeat its Home toolbar navigation.
         "OPEN_BACKGROUND": ["DOWN", "OK", "DOWN", "OK"],
