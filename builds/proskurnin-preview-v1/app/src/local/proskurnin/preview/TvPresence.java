@@ -43,7 +43,7 @@ final class TvPresence {
  void send(final String event,final int attempt){
   net.execute(()->{
    boolean ok=false;
-   try{ApiClient.request(app,"device/status",payload(event));ok=true;}
+   try{ApiClient.request(app,"device/status",payload(event));ok=true;android.util.Log.i("ProskurninPresence",event+" sent");}
    catch(Exception e){android.util.Log.w("ProskurninPresence",event+" not sent: "+e.getClass().getSimpleName());}
    // Right after wake-up Wi-Fi may still be connecting: retry «on» a few times, the 5-minute beat covers the rest.
    if(!ok&&TvPresencePolicy.retry(event,attempt))handler.postDelayed(()->{if(on)send(event,attempt+1);},TvPresencePolicy.RETRY_MS);
