@@ -23,6 +23,9 @@ public class TvPresenceTest {
         if (!"HTTP 502".equals(ApiHealth.code(new java.io.IOException("HTTP 502")))) throw new AssertionError("http code");
         if (!"UnknownHostException".equals(ApiHealth.code(new java.net.UnknownHostException("Unable to resolve host \"tv.example\""))))
             throw new AssertionError("host name must not leak");
+        if (!"youtube_unavailable".equals(ApiHealth.staleCode("youtube_unavailable")) || !"stale".equals(ApiHealth.staleCode(""))
+                || !"stale".equals(ApiHealth.staleCode("bad text: http://x")))
+            throw new AssertionError("stale code");
         ApiHealth.clear();
         ApiHealth.record("weather", false, "HTTP 502", 1000L, 2000000L);
         ApiHealth.record(null, true, "", 1000L, 1L);

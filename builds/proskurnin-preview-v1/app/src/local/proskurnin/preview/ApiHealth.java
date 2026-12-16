@@ -21,6 +21,8 @@ final class ApiHealth {
  }
  /** Error token without host names or other free text: known short codes pass, the rest becomes the exception class. */
  static String code(Exception e){String m=e.getMessage();if(m!=null&&SAFE.matcher(m).matches())return m;String n=e.getClass().getSimpleName();return n.length()>24?n.substring(0,24):n;}
+ /** Code for a stale (cached after provider failure) answer: the server's short error token or «stale». */
+ static String staleCode(String error){return error!=null&&SAFE.matcher(error).matches()?error:"stale";}
  static synchronized void record(String group,boolean ok,String code,long nowMs,long tookMs){
   if(group==null)return;
   last.put(group,new Entry(ok,code==null?"":code,nowMs,(int)Math.max(0,Math.min(tookMs,1000000))));
