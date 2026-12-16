@@ -1,0 +1,38 @@
+import sys, unittest
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'integrations' / 'server'))
+from device_status import validate, Store, MAX_BODY  # noqa: E402
+
+
+class DeviceStatusTest(unittest.TestCase):
+    def test_valid_beat(self):
+        r = validate({'event': 'beat', 'seq': 7, 'health': {
+            'version': '1.52.0', 'code': 97, 'home_service': True, 'wifi_rssi': -55, 'mem_free_mb': 900,
+            'api': {'weather': {'ok': True, 'age_s': 40, 'code': '', 'ms': 300}}}})
+        self.assertEqual(r['health']['api']['weather']['ms'], 300)
+        self.assertEqual(r['event'], 'beat')
+
+    def test_rejects_unknown_and_bad(self):
+        for bad in ({'event': 'x', 'seq': 1}, {'event': 'on', 'seq': -1}, {'event': 'on', 'seq': True},
+                    {'event': 'on', 'seq': 1, 'health': {'ssid': 'Home'}},
+                    {'event': 'on', 'seq': 1, 'health': {'version': 'x' * 25}},
+                    {'event': 'on', 'seq': 1, 'health': {'api': {'mail': {'ok': True}}}},
+                    {'event': 'on', 'seq': 1, 'health': {'api': {'ai': {'ok': 'yes'}}}},
+                    {'event': 'on', 'seq': 1, 'extra': 1}, ['on']):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                validate(bad)
+
+    def test_null_rssi_skipped(self):
+        self.assertNotIn('wifi_rssi', validate({'event': 'on', 'seq': 1, 'health': {'wifi_rssi': None}})['health'])
+
+    def test_store(self):
+        s = Store(clock=lambda: 1000)
+        s.put('tv-sdx43', validate({'event': 'on', 'seq': 1}))
+        snap = s.snapshot()
+        self.assertEqual(snap['devices']['tv-sdx43']['received'], 1000)
+        self.assertEqual(snap['now'], 1000)
+        self.assertGreater(MAX_BODY, 1000)
+
+
+if __name__ == '__main__':
+    unittest.main()

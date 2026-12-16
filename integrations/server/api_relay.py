@@ -10,6 +10,7 @@ from dream_media import resolve as dream_media
 from speed_probe import serve as speed_probe
 from pathlib import Path
 from device_auth import identify
+import device_status
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 
 class Handler(BaseHTTPRequestHandler):
@@ -27,6 +28,20 @@ class Handler(BaseHTTPRequestHandler):
         if device_id is None:
             self.reply(401,{'error':'unauthorized'});self.rejected(None,401,'unauthorized');return
         u=urllib.parse.urlsplit(self.path);body=None
+        if u.path=='/tv-api/v1/device/status':
+            # TV presence (16.12.2026): TVs POST on/beat/off; only the fleet monitor may read the snapshot.
+            if method=='GET':
+                if device_id!='serverops-monitor' or u.query:self.reply(403,{'error':'forbidden'});self.rejected(device_id,403,'forbidden');return
+                self.reply(200,self.server.status.snapshot());return
+            try:
+                length=int(self.headers.get('Content-Length','0'))
+                if u.query or not 0<length<=device_status.MAX_BODY:raise ValueError()
+                report=device_status.validate(json.loads(self.rfile.read(length)))
+            except (ValueError,UnicodeDecodeError):
+                self.reply(400,{'error':'invalid_parameters'});self.rejected(device_id,400,'invalid_status');return
+            self.server.status.put(device_id,report);self.reply(200,{'ok':True})
+            print(json.dumps({'device_id':device_id,'api':u.path,'event':report['event'],'status':200}),flush=True)
+            return
         if method=='GET' and u.path=='/tv-api/v1/network/speed':
             if u.query:self.reply(400,{'error':'invalid_parameters'})
             else:speed_probe(self)
@@ -96,4 +111,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',18788),Handler)
-    server.config=json.loads(Path('/etc/proskurnin-api/relay.json').read_text());server.tmdb=Tmdb(server.config['tmdb_credential'],server.config['relay_authorization']);server.serve_forever()
+    server.config=json.loads(Path('/etc/proskurnin-api/relay.json').read_text());server.tmdb=Tmdb(server.config['tmdb_credential'],server.config['relay_authorization']);server.status=device_status.Store();server.serve_forever()
