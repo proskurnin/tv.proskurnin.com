@@ -12,6 +12,8 @@
 
 ## Сервер
 
+С 18 декабря 2026 года рабочий Nginx направляет GET и POST статуса в [Go в переходном режиме](GO_PRESENCE.md). События и права доступа остаются в Python. Раздел ниже описывает обработчик Python и переносимый вариант.
+
 - Relay: `POST /tv-api/v1/device/status` — проверка `device_status.validate` (только известные поля и границы, тело до 4 КБ), хранение в памяти `device_status.Store`. `GET` того же адреса отдаёт снимок только устройству мониторинга. Перезапуск relay очищает снимок до следующего отчёта.
 - `portable_server.servers()` создаёт то же хранилище в режимах gateway/all.
 - nginx: отдельный `location` с лимитом зоны `proskurnin_yt` (burst 6), `client_max_body_size 4k`, только GET/POST (`deploy_api.py`).
