@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets;
 
 final class WallpaperDownload {
     // Worker entry points are serialized across activity recreation.
-    static synchronized void install(File root, WallpaperSeries series, WallpaperFiles.Progress progress) throws IOException {
+    static synchronized void install(File root, WallpaperSeries series, int limit, WallpaperFiles.Progress progress) throws IOException {
         if (WallpaperFiles.complete(WallpaperFiles.directory(root, series))) return;
         File downloads = new File(root, "downloads");
         File destination = new File(downloads, series.id);
@@ -24,8 +24,12 @@ final class WallpaperDownload {
             if (scratch.getUsableSpace() < series.bytes + 45L * WallpaperFiles.MIB)
                 throw new IOException("Недостаточно места. Для загрузки нужно около "
                         + (series.bytes / WallpaperFiles.MIB + 46) + " МиБ.");
+            if (!WallpaperFiles.fits(WallpaperFiles.total(root),1,limit))
+                throw new IOException("Лимит фотосерий исчерпан. Увеличьте лимит или удалите серию.");
             fetch(series, archive, progress);
             WallpaperFiles.unpack(archive, stage, series, WallpaperDownload::encode, progress);
+            if (!WallpaperFiles.fits(WallpaperFiles.total(root),WallpaperFiles.frameBytes(stage),limit))
+                throw new IOException("Серия не поместилась в лимит. Увеличьте его или удалите другую серию.");
             Files.write(new File(stage, "CREDITS.txt").toPath(),
                     (series.title + "\n" + WallpaperSeries.SOURCE + "\nhttps://windows.24hourwallpaper.com/\n").getBytes(StandardCharsets.UTF_8));
             WallpaperFiles.checkCancelled();

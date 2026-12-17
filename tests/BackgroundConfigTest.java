@@ -27,6 +27,16 @@ public final class BackgroundConfigTest {
     java.nio.file.Files.write(new java.io.File(root,BackgroundConfig.twoHourFrame(hour)).toPath(),new byte[120]);
    check(WallpaperFiles.complete(WallpaperFiles.directory(root,WallpaperSeries.BIG_SUR)));
    check(!WallpaperFiles.complete(WallpaperFiles.directory(root,WallpaperSeries.GOLDEN_GATE)));
+   check(WallpaperFiles.total(root)==12*120);
+   check(WallpaperFiles.fits(39L*WallpaperFiles.MIB,WallpaperFiles.MIB,40));
+   check(!WallpaperFiles.fits(39L*WallpaperFiles.MIB,WallpaperFiles.MIB+1,40));
+   java.io.File pack=new java.io.File(root,"downloads/golden-gate");
+   java.nio.file.Files.createDirectories(pack.toPath());
+   java.nio.file.Files.write(new java.io.File(pack,"12.jpg").toPath(),new byte[150]);
+   check(WallpaperFiles.total(root)==12*120+150);
+   check(!WallpaperFiles.complete(pack));
+   WallpaperFiles.removeFrames(pack);
+   java.nio.file.Files.delete(pack.toPath());java.nio.file.Files.delete(pack.getParentFile().toPath());
    java.nio.file.Path other=new java.io.File(root,"notes.txt").toPath();
    java.nio.file.Files.write(other,new byte[]{1});
    WallpaperFiles.removeFrames(root);

@@ -26,6 +26,14 @@ class UniversalTests(unittest.TestCase):
   self.assertIn('.CachedDreamService',names);self.assertIn('.AssistantActivity',names);self.assertIn('.MovieActivity',names)
   self.assertEqual(app.find('provider').get(A+'permission'),'android.permission.DUMP')
   self.assertEqual(root.get('package'),'local.proskurnin.preview')
+ def test_playback_listener_bound_only_by_system(self):
+  original=(ROOT/'builds/proskurnin-preview-v1/app/AndroidManifest.xml').read_text()
+  for manifest in [original,universal_manifest(original)]:
+   services=ET.fromstring(manifest).find('application').findall('service')
+   service=next(s for s in services if s.get(A+'name')=='.WatchSessionService')
+   self.assertEqual(service.get(A+'exported'),'false')
+   self.assertEqual(service.get(A+'permission'),'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE')
+   self.assertEqual(service.find('intent-filter/action').get(A+'name'),'android.service.notification.NotificationListenerService')
  def test_home_service_has_no_screen_content_access(self):
   service=ET.parse(ROOT/'builds/proskurnin-preview-v1/app/res/xml/home_keys.xml').getroot()
   self.assertEqual(service.get(A+'canRetrieveWindowContent'),'false')

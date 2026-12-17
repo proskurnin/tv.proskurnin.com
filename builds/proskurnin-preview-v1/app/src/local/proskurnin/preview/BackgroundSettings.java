@@ -8,7 +8,7 @@ import android.content.SharedPreferences;
 import java.io.*;
 import java.util.*;
 
-/** Local static-image packs. No network, system settings or DreamService changes. */
+/** Static-image packs and on-demand downloads. */
 final class BackgroundSettings {
  static final String[] PACKS={"classic","mountains","sea","twohour"};
  static final String[] PACK_NAMES={"Прежние пейзажи","Горы и озёра","Море","Один пейзаж · каждые 2 часа"};
@@ -25,11 +25,11 @@ final class BackgroundSettings {
    "Набор: "+packName(prefs),"Режим: "+modeName,"Расписание переключения…",
    "Затемнение: "+BackgroundConfig.dim(prefs.getInt("background_dim",69))+"%",
    "Плавная смена: "+(prefs.getBoolean("background_fade",true)?"вкл · 30 FPS":"выкл"),
-   "Авторы фотографий и лицензии","Вернуть прежний фон и настройки"},(d,n)->{
+   "Авторы фотографий и лицензии","Вернуть прежний фон и настройки","Каталог фотосерий и память"},(d,n)->{
     if(n==0){prefs.edit().putBoolean("background",!prefs.getBoolean("background",true)).apply();save();}
     else if(n==1)choosePack();else if(n==2)chooseMode();else if(n==3){if("twohour".equals(prefs.getString("background_pack","")))new LauncherDialogs.Builder(owner).setTitle("Каждые два часа").setMessage("Смена в 00:00, 02:00, 04:00 … 22:00 по местному времени ТВ. После включения сразу выбирается текущий кадр. Интернет не нужен.").setPositiveButton("Назад",(dd,nn)->show()).show();else schedule();}else if(n==4)dim();
     else if(n==5){prefs.edit().putBoolean("background_fade",!prefs.getBoolean("background_fade",true)).apply();save();}
-    else if(n==6)credits();else reset();
+    else if(n==6)credits();else if(n==8)chooseSeries();else reset();
    }).setNegativeButton("Закрыть",null).show();
  }
  void choosePack(){String current=BackgroundConfig.pack(prefs.getString("background_pack","classic"));String[] labels=new String[PACKS.length];for(int i=0;i<PACKS.length;i++)labels[i]=(PACKS[i].equals(current)?"✓ ":"")+PACK_NAMES[i]+(i==3?" · каталог серий":" · на ТВ");
@@ -52,24 +52,19 @@ final class BackgroundSettings {
       && series.id.equals(prefs.getString("background_series","big-sur"));
  }
 
+ WallpaperCatalog catalog;
+ int limit(){return prefs.getInt("series_limit_mib",40);}
  void chooseSeries(){
-  WallpaperSeries[] catalog=WallpaperSeries.values();
-  String[] labels=new String[catalog.length];
-  for(int i=0;i<labels.length;i++){
-   WallpaperSeries series=catalog[i];
-   boolean ready=LocalBackground.available(owner,series.id);
-   labels[i]=series.title+(ready?(selected(series)?" · выбрана":" · на ТВ"):" · загрузить");
-  }
-  new LauncherDialogs.Builder(owner).setTitle("Серии · 24 Hour Wallpaper")
-      .setItems(labels,(d,n)->seriesDetails(catalog[n])).setNegativeButton("Назад",(d,n)->choosePack())
-      .setOnCancelListener(d->choosePack()).show();
+  if(catalog!=null)catalog.close();
+  catalog=new WallpaperCatalog(this);
+  catalog.show();
  }
 
  void seriesDetails(WallpaperSeries series){
   File dir=LocalBackground.directory(owner,series.id);
   boolean ready=WallpaperFiles.complete(dir);
   boolean partial=!ready && WallpaperFiles.hasFrames(dir);
-  String status=ready?"12 кадров на ТВ":partial?"Неполная копия":"Для загрузки · "+(series.bytes/WallpaperFiles.MIB)+" МиБ";
+  String status=ready?"12 кадров на ТВ · "+WallpaperCatalog.size(WallpaperFiles.used(LocalBackground.root(owner),series)):partial?"Неполная копия":"Для загрузки · "+(series.bytes/WallpaperFiles.MIB)+" МиБ";
   LauncherDialogs.Builder dialog=new LauncherDialogs.Builder(owner);
   dialog.setTitle(series.title).setMessage(status+"\n\nИсточник: "+WallpaperSeries.SOURCE)
       .setNegativeButton("Назад",(d,n)->chooseSeries()).setOnCancelListener(d->chooseSeries());
@@ -93,6 +88,7 @@ final class BackgroundSettings {
  }
 
  void stopTransfer(){
+  if(catalog!=null){catalog.close();catalog=null;}
   if(worker!=null)worker.interrupt();
   worker=null;
   handler.removeCallbacks(refreshProgress);
@@ -120,7 +116,7 @@ final class BackgroundSettings {
     if(remove){
      WallpaperDownload.remove(root,series);
      if(selected(series))prefs.edit().putString("background_pack","classic").apply();
-    }else WallpaperDownload.install(root,series,text->progressText=text);
+    }else WallpaperDownload.install(root,series,limit(),text->progressText=text);
    }catch(IOException|RuntimeException e){
     problem=e.getLocalizedMessage();
     if(problem==null||problem.isEmpty())problem="Не удалось завершить операцию.";

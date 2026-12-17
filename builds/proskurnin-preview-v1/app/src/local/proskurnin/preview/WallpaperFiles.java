@@ -19,6 +19,30 @@ final class WallpaperFiles {
         return named;
     }
 
+    static long frameBytes(File dir) {
+        long total=0;
+        if(dir!=null) for(int h=0;h<24;h+=2)
+            total+=new File(dir,BackgroundConfig.twoHourFrame(h)).length();
+        return total;
+    }
+
+    // Count all layouts, even if an earlier manual copy is shadowed by a download.
+    static long used(File root, WallpaperSeries series) {
+        if(root==null)return 0;
+        return frameBytes(new File(new File(root,"downloads"),series.id))+
+                frameBytes(new File(root,series.id))+(series==WallpaperSeries.BIG_SUR?frameBytes(root):0);
+    }
+
+    static long total(File root) {
+        long sum=0;
+        for(WallpaperSeries series:WallpaperSeries.values())sum+=used(root,series);
+        return sum;
+    }
+
+    static boolean fits(long occupied,long addition,int limit) {
+        return occupied>=0 && addition>=0 && occupied<=limit*(long)MIB-addition;
+    }
+
     static boolean complete(File dir) {
         if (dir == null) return false;
         long total = 0;

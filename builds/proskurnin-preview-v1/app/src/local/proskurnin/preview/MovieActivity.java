@@ -8,18 +8,39 @@ public class MovieActivity extends VoiceActivity {
  final android.util.LruCache<String,Bitmap> posterCache=new android.util.LruCache<String,Bitmap>(8192){protected int sizeOf(String k,Bitmap v){return Math.max(1,v.getByteCount()/1024);}};
  static final String[] CINEMAS={"Кинопоиск","Иви","ОККО","Премьер","Zona","LazyMedia Deluxe","Кион","Wink"};
  public void onCreate(Bundle bundle){super.onCreate(bundle);prefs=getSharedPreferences("preview",0);history=new MovieHistory(prefs);if(!prefs.getBoolean("ai_enabled",true)){finish();return;}
-  root=base("Что посмотрим?","КИНО · ПО ВАШЕМУ ЗАПРОСУ");addInput(root,"Тема, жанр, тип фильма и пожелания…");voiceButton=button("◉ Голос");search=button("Подобрать");unseen=button("");Button watched=button("Просмотрено"),providers=button("Кинотеатры"),back=button("Назад");Button local=button("История приложений");local.setOnClickListener(v->startActivity(new Intent(this,LocalWatchActivity.class)));addActions(root,voiceButton,search,unseen,watched,providers,local,back);updateUnseen();
+  root=base("Что посмотрим?","КИНО · ПО ВАШЕМУ ЗАПРОСУ");addInput(root,"Тема, жанр, тип фильма и пожелания…");voiceButton=button("◉ Голос");search=button("Подобрать");unseen=button("");Button watched=button("Просмотрено"),providers=button("Кинотеатры"),back=button("Назад");Button local=button("История");local.setOnClickListener(v->startActivity(new Intent(this,LocalWatchActivity.class)));addActions(root,voiceButton,search,unseen,watched,providers,local,back);updateUnseen();
   voiceButton.setOnClickListener(v->voice());search.setOnClickListener(v->submit());unseen.setOnClickListener(v->{boolean wasHidden=hideSeen();recalling=false;includeSeries=false;prefs.edit().putBoolean("movie_hide_seen",!wasHidden).apply();updateUnseen();render();});watched.setOnClickListener(v->watchedList());providers.setOnClickListener(v->chooseProviders());back.setOnClickListener(v->finish());
   cards=new LinearLayout(this);root.addView(cards,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout links=new LinearLayout(this);LinearLayout.LayoutParams linksLp=new LinearLayout.LayoutParams(-1,dp(30));linksLp.topMargin=dp(7);root.addView(links,linksLp);more=button("Найти больше вариантов");alternative=button("");more.setTextSize(12);alternative.setTextSize(12);links.addView(more,new LinearLayout.LayoutParams(0,-1,1));LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(0,-1,1);ap.leftMargin=dp(8);links.addView(alternative,ap);more.setOnClickListener(v->showGallery());alternative.setOnClickListener(v->{String type=kind.equals("animation")?"film":"animation";new LauncherDialogs.Builder(this).setTitle(type.equals("animation")?"Искать мультфильмы по этой теме?":"Искать фильмы по этой теме?").setMessage("Изменится только тип произведений. Тема и остальные ограничения сохраняются.").setPositiveButton("Искать",(d,n)->{input.setText(currentQuery);typeOverride=type;searchBatch(false);}).setNegativeButton("Отмена",null).show();});
   TextView foot=label("TMDB · OK — подробности · Долгий OK — просмотрено · Наличие зависит от кинотеатра",10);foot.setTextColor(0xff71839c);root.addView(foot);showEmpty();voiceButton.requestFocus();
+  if(getIntent().getBooleanExtra("prompt_description",false)){
+   input.setHint("Что запомнилось из сюжета?");
+   status.setText("Опишите фильм голосом или текстом. В поиск уйдёт только ваш запрос.");
+   search.setText("Найти фильм");
+  }
  }
  protected void onNewIntent(Intent intent){if(detailDialog!=null)detailDialog.dismiss();super.onNewIntent(intent);}
  boolean hideSeen(){return !recalling&&!includeSeries&&prefs.getBoolean("movie_hide_seen",true);}
  void updateUnseen(){unseen.setText(hideSeen()?"Не смотрел: вкл":"Все фильмы");toggleStyle(unseen,hideSeen());}
- void showEmpty(){cards.removeAllViews();more.setVisibility(View.GONE);alternative.setVisibility(View.GONE);status.setText("Найдём три лучших совпадения. Просмотренные скрываются по вашим отметкам.");String[] prompts={"Назад в будущее","Фильмы про черепах","Семейная комедия до ста минут"};for(String q:prompts){Button b=button(q);b.setTextSize(18);b.setMaxLines(3);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(4),0,dp(4),0);cards.addView(b,lp);b.setOnClickListener(v->{input.setText(q);submit();});}}
+ void showEmpty(){cards.removeAllViews();more.setVisibility(View.GONE);alternative.setVisibility(View.GONE);status.setText("Найдём три лучших совпадения. Просмотренные скрываются по вашим отметкам.");String[] prompts={"Назад в будущее","Что я смотрел на прошлой неделе?","Семейная комедия до ста минут"};for(String q:prompts){Button b=button(q);b.setTextSize(18);b.setMaxLines(3);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.setMargins(dp(4),0,dp(4),0);cards.addView(b,lp);b.setOnClickListener(v->{input.setText(q);submit();});}}
  void chooseProviders(){boolean[] selected=new boolean[CINEMAS.length];for(int i=0;i<selected.length;i++)selected[i]=prefs.getBoolean("cinema_"+i,true);new LauncherDialogs.Builder(this).setTitle("Мои кинотеатры").setMultiChoiceItems(CINEMAS,selected,(d,i,on)->selected[i]=on).setPositiveButton("Сохранить",(d,i)->{android.content.SharedPreferences.Editor e=prefs.edit();for(int j=0;j<selected.length;j++)e.putBoolean("cinema_"+j,selected[j]);e.apply();}).setNegativeButton("Закрыть",null).show();}
- void submit(){if(busy)return;typeOverride="none";String q=input.getText().toString().trim();WatchPeriod period=WatchPeriod.parse(q,java.time.LocalDate.now());if(period!=null){if(listening)stopVoice();startActivity(new Intent(this,LocalWatchActivity.class).putExtra("from",period.from.toString()).putExtra("to",period.to.toString()));return;}searchBatch(false);}
+ void submit(){if(busy)return;typeOverride="none";String q=input.getText().toString().trim();WatchPeriod period=WatchPeriod.parse(q,java.time.LocalDate.now());if(getIntent().getBooleanExtra("prompt_description",false)&&period==null&&q.length()>=3){
+   getIntent().removeExtra("prompt_description");
+   search.setText("Подобрать");
+   if(!MovieRecall.requested(q)&&q.length()<365)input.setText("Помоги вспомнить фильм про "+q);
+   searchBatch(false);return;
+  }
+  if(getIntent().getBooleanExtra("description_search",false)){
+   getIntent().removeExtra("description_search");searchBatch(false);return;
+  }
+  if(period!=null||MovieRecall.requested(q)){
+   if(listening)stopVoice();
+   Intent recall=new Intent(this,LocalWatchActivity.class).putExtra("recall",q);
+   if(period!=null)recall.putExtra("from",period.from.toString()).putExtra("to",period.to.toString());
+   startActivity(recall);return;
+  }
+  searchBatch(false);
+ }
  String cacheKey(String q,String type){return "movie_cache_v8_"+Integer.toHexString((q+"\n"+type).hashCode());}
  // Search progress (09.12, owner: «непонятно, работает или нет»): stage text + animated dots + seconds.
  CancellationSignal searchSignal; Runnable cinemaTicker;

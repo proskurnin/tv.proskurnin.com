@@ -543,6 +543,46 @@
       "masks": []
     },
     {
+      "id": "series-catalog",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Каталог серий · без фотографий автора",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "series-limit",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Лимит фотосерий",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "watch-week",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Прошлая неделя · только синтетическая история",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "watch-sources",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Источники истории · без перехода в разрешения Android",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "movie-detail",
       "priority": "P3",
       "kind": "owner",
