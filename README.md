@@ -1,6 +1,18 @@
 # Proskurnin TV
 
-Локальный лаунчер Android TV для телевизора SDX-43U4123B (Android 9 / API 28, m7332): приложения, погода, курсы, YouTube, подбор фильмов и голосовой AI. Отдельный веб-пульт работает в домашней сети.
+[![Go](https://img.shields.io/badge/Go-device%20status-007D9C?logo=go&logoColor=white)](docs/GO_PRESENCE.md)
+[![Go presence](https://github.com/proskurnin/tv.proskurnin.com/actions/workflows/presence.yml/badge.svg)](https://github.com/proskurnin/tv.proskurnin.com/actions/workflows/presence.yml)
+
+Лаунчер для Android TV и Google TV (Android 9+). На главном экране доступны приложения, погода, курсы валют, YouTube, подбор фильмов и голосовой AI. Веб-пульт работает в домашней сети по HTTPS.
+
+| Компонент | Стек |
+| --- | --- |
+| [Сервис состояния телевизоров](integrations/server/presence/) | **Go**, стандартная библиотека. [Сборка и подключение](docs/GO_PRESENCE.md) |
+| [Лаунчер Standard и Universal](builds/proskurnin-preview-v1/app/) | Java, Android SDK |
+| [API-шлюз и интеграции](integrations/server/) | Python 3, OpenAI, TMDB, YouTube, погода |
+| [Пульт](builds/proskurnin-remote-v1/) и [сайт](site/) | Java, HTML, CSS, JavaScript |
+
+Перенос серверных функций на Go начался с приёма событий включения, работы и сна. Сервис подключается отдельно. По умолчанию за эти события по-прежнему отвечает Python-шлюз.
 
 Доступен переносимый профиль **Universal** для Android TV/Google TV без обязательного root: [комплект и инструкция](docs/UNIVERSAL.md), [матрица функций](docs/UNIVERSAL_FEATURES.md), [API-сервер](docs/UNIVERSAL_SERVER.md).
 

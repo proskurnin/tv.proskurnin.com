@@ -1,0 +1,23 @@
+name: Go presence
+on:
+  push:
+    paths: ['integrations/server/presence/**', 'integrations/server/device_status.py', '.github/workflows/presence.yml']
+  pull_request:
+    paths: ['integrations/server/presence/**', 'integrations/server/device_status.py', '.github/workflows/presence.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/server/presence
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: 'stable'
+          cache: false
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build .
