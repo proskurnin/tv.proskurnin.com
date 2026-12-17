@@ -14,7 +14,7 @@ final class DreamCache {
  void clear(){synchronized(DreamCache.class){if(working.get())return;new File(dir,"download.part").delete();for(File f:ready())if(!f.getName().equals(playing))f.delete();}}
  File choose(String previous,Random random){synchronized(DreamCache.class){ArrayList<File> choices=new ArrayList<>(Arrays.asList(ready()));if(choices.size()>1)choices.removeIf(f->f.getName().equals(previous));if(choices.isEmpty())return null;File f=choices.get(random.nextInt(choices.size()));playing=f.getName();return f;}}
  void sync(boolean fill,Progress progress){
-  if(!working.compareAndSet(false,true)){progress.update("Загрузка уже выполняется");return;}
+  synchronized(DreamCache.class){if(!working.compareAndSet(false,true)){progress.update("Загрузка уже выполняется");return;}}
   new Thread(()->{File part=new File(dir,"download.part");try{
    part.delete();trim();cancel.throwIfCanceled();
    JSONObject catalog=ApiClient.request(context,"dream/catalog",null,cancel);JSONArray list=catalog.getJSONArray("clips");

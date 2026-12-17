@@ -140,7 +140,19 @@ final class MovieClient {
   try{signal.throwIfCanceled();c.setRequestProperty("Authorization","Bearer "+ApiClient.privateJson(context,"api-client.json").getString("token"));c.setConnectTimeout(4000);c.setReadTimeout(16000);c.setInstanceFollowRedirects(false);if(c.getResponseCode()!=200)return null;
    ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){signal.throwIfCanceled();if(out.size()+n>1048576)return null;out.write(b,0,n);}}
    BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;options.inPreferredConfig=Bitmap.Config.RGB_565;byte[] bytes=out.toByteArray();Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);signal.throwIfCanceled();
-   if(image!=null)synchronized(MovieClient.class){File temp=File.createTempFile("poster-",".tmp",dir);try{try(FileOutputStream stream=new FileOutputStream(temp)){stream.write(bytes);}temp.renameTo(file);}finally{temp.delete();}File[] files=dir.listFiles();if(files!=null){Arrays.sort(files,(a,b)->Long.compare(a.lastModified(),b.lastModified()));long total=0;for(File f:files)total+=f.length();for(File f:files)if(total>20971520){long size=f.length();if(f.delete())total-=size;}}}return image;
+   if(image!=null)synchronized(MovieClient.class){
+    signal.throwIfCanceled();
+    long free=dir.getUsableSpace();
+    if(ResourcePolicy.posterLimit(free-bytes.length)>0){
+     File temp=File.createTempFile("poster-",".tmp",dir);
+     try{
+      try(FileOutputStream stream=new FileOutputStream(temp)){stream.write(bytes);}
+      temp.renameTo(file);
+     }finally{temp.delete();}
+    }
+    ResourcePolicy.trimPosters(dir,free-bytes.length,System.currentTimeMillis());
+   }
+   return image;
   }finally{signal.setOnCancelListener(null);c.disconnect();}
  }
 }

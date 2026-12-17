@@ -155,5 +155,10 @@ public class MovieActivity extends VoiceActivity {
  public void onBackPressed(){if(listening){super.onBackPressed();return;}if(busy){cancelSearch();return;}super.onBackPressed();}
  protected void onResume(){super.onResume();screenActive=true;if(refreshOffers!=null)refreshOffers.run();}
  protected void onPause(){screenActive=false;cancelOffers();cancelImages();cancelCard();if(availabilityLoading!=null){availabilityLoading.dismiss();availabilityLoading=null;}imageEpoch++;posters.getQueue().clear();if(busy)cancelSearch();super.onPause();}
+ @Override protected void onStop(){posterCache.evictAll();super.onStop();}
+ @Override public void onTrimMemory(int level){
+  super.onTrimMemory(level);
+  if(level>=TRIM_MEMORY_RUNNING_LOW)posterCache.evictAll();
+ }
  protected void onDestroy(){if(detailDialog!=null)detailDialog.dismiss();generation++;imageEpoch++;posters.shutdownNow();if(gallery!=null){gallery.setOnDismissListener(null);gallery.dismiss();gallery=null;}posterCache.evictAll();super.onDestroy();}
 }

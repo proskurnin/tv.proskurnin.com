@@ -28,7 +28,7 @@ public class HomeKeyService extends AccessibilityService {
  final Runnable miSingle=()->{pendingMiShort=false;launchAi(false,"short");};
  String stockPackage,stockActivity;long lastRedirect=-1000;
  void launch(boolean google){if(google&&UniversalProfile.enabled(this)){android.util.Log.i("ProskurninHomeKeys","long HOME -> configured stock home");UniversalProfile.otherHome(this);return;}try{Intent intent=google?new Intent(Intent.ACTION_MAIN).setComponent(new ComponentName("com.google.android.tvlauncher","com.google.android.tvlauncher.MainActivity")):new Intent(this,MainActivity.class).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);startActivity(intent);android.util.Log.i("ProskurninHomeKeys",google?"long HOME -> Google":"short HOME -> Proskurnin");}catch(Exception e){Toast.makeText(this,"Не удалось открыть главный экран",Toast.LENGTH_SHORT).show();}}
- @Override protected boolean onKeyEvent(KeyEvent e){HomeEffects.power(e);if(e.getKeyCode()==KeyEvent.KEYCODE_POWER){if(e.getRepeatCount()==0||e.isLongPress())android.util.Log.i("ProskurninHomeKeys","POWER pass-through action="+e.getAction()+" repeat="+e.getRepeatCount());return false;}if(isMiButton(e))return miButton(e);if(e.getKeyCode()!=KeyEvent.KEYCODE_HOME)return false;int interval = TaskSwitcher.interval(this);
+ @Override protected boolean onKeyEvent(KeyEvent e){if(e.getKeyCode()==KeyEvent.KEYCODE_POWER){if(e.getRepeatCount()==0||e.isLongPress())android.util.Log.i("ProskurninHomeKeys","POWER pass-through action="+e.getAction()+" repeat="+e.getRepeatCount());return false;}if(isMiButton(e))return miButton(e);if(e.getKeyCode()!=KeyEvent.KEYCODE_HOME)return false;int interval = TaskSwitcher.interval(this);
   if (e.getRepeatCount() == 0 && (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP)) {
    android.util.Log.i("ProskurninHomeKeys", "HOME " + (e.getAction() == KeyEvent.ACTION_DOWN ? "DOWN" : "UP")
            + " heldMs=" + (e.getEventTime() - e.getDownTime()) + " canceled=" + e.isCanceled());
@@ -48,6 +48,7 @@ public class HomeKeyService extends AccessibilityService {
  @Override protected void onServiceConnected(){
   super.onServiceConnected();current=this;reset();
   TvPresence.start(this);
+  ResourceCare.schedule(this);
   if(!UniversalProfile.enabled(this))return;
   android.content.pm.ResolveInfo home=UniversalProfile.alternativeHome(this);
   if(home!=null){stockPackage=home.activityInfo.packageName;stockActivity=home.activityInfo.name;

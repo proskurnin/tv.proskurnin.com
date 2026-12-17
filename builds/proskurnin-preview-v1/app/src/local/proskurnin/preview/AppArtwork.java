@@ -28,6 +28,8 @@ final class AppArtwork {
     static final class Loader {
         private final ConcurrentHashMap<String, AppArtwork> cache = new ConcurrentHashMap<>();
 
+        void releaseMemory() { cache.clear(); }
+
         AppArtwork peek(String pkg) { return cache.get(pkg); }
 
         // One atomic record contains both metadata and PNG; interrupted writes retain the old image.

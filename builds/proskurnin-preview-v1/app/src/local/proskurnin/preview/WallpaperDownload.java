@@ -7,6 +7,18 @@ import java.nio.file.*;
 import java.nio.charset.StandardCharsets;
 
 final class WallpaperDownload {
+    // Shares the install lock. Only the staging tree can contain abandoned work.
+    static synchronized void cleanScratch(File root) throws IOException {
+        File scratch = new File(root, "downloads/.transfer");
+        File stage = new File(scratch, "frames");
+        if (!scratch.isDirectory() || !scratch.getCanonicalFile().equals(scratch.getAbsoluteFile())
+                || Files.isSymbolicLink(stage.toPath())) return;
+        WallpaperFiles.removeFrames(stage);
+        Files.deleteIfExists(new File(scratch, "source.zip").toPath());
+        Files.deleteIfExists(stage.toPath());
+        Files.deleteIfExists(scratch.toPath());
+    }
+
     // Worker entry points are serialized across activity recreation.
     static synchronized void install(File root, WallpaperSeries series, int limit, WallpaperFiles.Progress progress) throws IOException {
         if (WallpaperFiles.complete(WallpaperFiles.directory(root, series))) return;

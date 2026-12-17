@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
    }
    result.sort((a,b)->java.text.Collator.getInstance(new Locale("ru")).compare(a.name,b.name));
    h.post(()->{if(!active||token!=appsGeneration)return;allApps=result;if(!moving){ArrayList<String> available=new ArrayList<>();for(Entry e:allApps)available.add(e.pkg);arrangement.reconcile(available);saveArrangement();}else rebuildExtras();screen.invalidate();});
-   for(ActivityInfo activity:activities){if(!active||token!=appsGeneration)return;AppArtwork art=artworkLoader.load(this,activity);publishArtwork(token,activity.packageName,art);}
+   for(ActivityInfo activity:activities){if(!active||token!=appsGeneration)return;AppArtwork before=artworkLoader.peek(activity.packageName);AppArtwork art=artworkLoader.load(this,activity);if(art!=before||!saved.contains(activity.packageName))publishArtwork(token,activity.packageName,art);}
    if(active&&token==appsGeneration)artworkLoader.retain(this,seen);
   }catch(RuntimeException ignored){}finally{h.post(()->{if(token==appsGeneration)loadingApps=false;});}});
  }
@@ -214,10 +214,86 @@ public class MainActivity extends Activity {
 
  protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);routerHome(intent);if(intent.hasCategory(Intent.CATEGORY_HOME)){confirmDown=false;finishMove(false);drawer=false;inOther=false;top=false;updateSpeedFocus();screen.invalidate();}}
  public void onBackPressed(){backToApps();}
- protected void onResume(){super.onResume();homeResumed=true;homeStarted=true;localWatchJob=LocalWatchStore.refresh(this,null);UniversalProfile.resumedHome(this);active=true;effects.focus();registerReceiver(phoneKeys,new IntentFilter("local.proskurnin.REMOTE_NAV"),"local.proskurnin.permission.REMOTE_AI",null);if(!timeReceiverRegistered){IntentFilter tf=new IntentFilter(Intent.ACTION_TIME_CHANGED);tf.addAction(Intent.ACTION_TIMEZONE_CHANGED);registerReceiver(timeReceiver,tf);timeReceiverRegistered=true;}statsReader=new DeviceStats(this);h.removeCallbacks(statsTick);h.post(statsTick);loadFavorites();watchNetwork();if(!wifiReceiverRegistered){registerReceiver(wifiSignalReceiver,new IntentFilter(android.net.wifi.WifiManager.RSSI_CHANGED_ACTION));wifiReceiverRegistered=true;}if(vpnToggle.pending){h.removeCallbacks(vpnCheck);h.post(vpnCheck);}scheduleStartupWork();refreshApps();refreshNetwork();h.post(tick);}
- protected void onPause(){effects.pause();homeResumed=false;if(backgroundMenu!=null)backgroundMenu.stopTransfer();if(localWatchJob!=null)localWatchJob.cancel();unregisterReceiver(phoneKeys);confirmDown=false;finishMove(false);active=false;appsGeneration++;loadingApps=false;screen.stopShine();if(timeReceiverRegistered){unregisterReceiver(timeReceiver);timeReceiverRegistered=false;}if(wifiReceiverRegistered){unregisterReceiver(wifiSignalReceiver);wifiReceiverRegistered=false;}updateSpeedFocus();h.removeCallbacks(statsTick);unwatchNetwork();h.removeCallbacks(vpnCheck);generation++;h.removeCallbacks(tick);bg=null;previousBg=null;period="";super.onPause();}
+ private boolean resumed;
+ private final Runnable releaseArtwork=()->{
+  if(active)return;
+  artworkLoader.releaseMemory();
+  Arrays.fill(icons,null);
+  for(Entry entry:allApps)entry.icon=null;
+  for(Entry entry:extras)entry.icon=null;
+ };
+
+ @Override public void onTrimMemory(int level){
+  super.onTrimMemory(level);
+  if(level>=TRIM_MEMORY_RUNNING_LOW){
+   previousBg=null;
+   if(!active){h.removeCallbacks(releaseArtwork);releaseArtwork.run();}
+   else if(level==TRIM_MEMORY_RUNNING_CRITICAL)artworkLoader.releaseMemory();
+  }
+ }
+
+ @Override protected void onResume(){
+  super.onResume();
+  resumed=homeResumed=homeStarted=true;
+  UniversalProfile.resumedHome(this);
+  registerReceiver(phoneKeys,new IntentFilter("local.proskurnin.REMOTE_NAV"),"local.proskurnin.permission.REMOTE_AI",null);
+  displayChanged(getSystemService(PowerManager.class).isInteractive());
+ }
+
+ // Some firmware keeps a resumed Home while the panel is asleep.
+ void displayChanged(boolean awake){
+  boolean visible=resumed&&awake;
+  if(visible==active)return;
+  active=visible;
+  if(visible){
+   h.removeCallbacks(releaseArtwork);
+   ResourceCare.schedule(this);
+   localWatchJob=LocalWatchStore.refresh(this,null);
+   effects.focus();
+   IntentFilter tf=new IntentFilter(Intent.ACTION_TIME_CHANGED);
+   tf.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+   registerReceiver(timeReceiver,tf);
+   timeReceiverRegistered=true;
+   statsReader=new DeviceStats(this);
+   h.post(statsTick);
+   loadFavorites();
+   watchNetwork();
+   registerReceiver(wifiSignalReceiver,new IntentFilter(android.net.wifi.WifiManager.RSSI_CHANGED_ACTION));
+   wifiReceiverRegistered=true;
+   if(vpnToggle.pending)h.post(vpnCheck);
+   scheduleStartupWork();
+   if(startupWorkDone[0])refreshApps();
+   h.post(tick);
+  }else{
+   if(backgroundMenu!=null)backgroundMenu.stopTransfer();
+   if(localWatchJob!=null)localWatchJob.cancel();
+   appsGeneration++;
+   loadingApps=false;
+   screen.stopShine();
+   if(timeReceiverRegistered){unregisterReceiver(timeReceiver);timeReceiverRegistered=false;}
+   if(wifiReceiverRegistered){unregisterReceiver(wifiSignalReceiver);wifiReceiverRegistered=false;}
+   updateSpeedFocus();
+   h.removeCallbacks(statsTick);
+   unwatchNetwork();
+   h.removeCallbacks(vpnCheck);
+   generation++;
+   h.removeCallbacks(tick);
+   bg=null;previousBg=null;period="";
+   h.postDelayed(releaseArtwork,30000);
+  }
+ }
+
+ @Override protected void onPause(){
+  effects.pause();
+  resumed=homeResumed=false;
+  unregisterReceiver(phoneKeys);
+  confirmDown=false;
+  finishMove(false);
+  displayChanged(false);
+  super.onPause();
+ }
  final BroadcastReceiver phoneKeys=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(!active||!getWindow().getDecorView().hasWindowFocus())return;String command=i.getStringExtra("command");int key="UP".equals(command)?19:"DOWN".equals(command)?20:"LEFT".equals(command)?21:"RIGHT".equals(command)?22:"OK".equals(command)?23:"BACK".equals(command)?4:0;if(key==0)return;dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key));dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,key));setResultCode(android.app.Activity.RESULT_OK);}};
- protected void onDestroy(){effects.close();h.removeCallbacks(statsTick);appsWorker.shutdownNow();statsWorker.shutdownNow();backgroundWorker.shutdownNow();super.onDestroy();}
+ protected void onDestroy(){h.removeCallbacks(releaseArtwork);effects.close();h.removeCallbacks(statsTick);appsWorker.shutdownNow();statsWorker.shutdownNow();backgroundWorker.shutdownNow();super.onDestroy();}
  void watchNetwork(){if(networkCallback!=null)return;networkCallback=new ConnectivityManager.NetworkCallback(){void changed(){h.post(()->{if(active){refreshNetwork();if(networkTransport>0&&!connectedForRefresh){connectedForRefresh=true;weatherAt=-1;fetchWeather();}else if(networkTransport==0)connectedForRefresh=false;screen.invalidate();}});}public void onAvailable(Network n){changed();}public void onLost(Network n){changed();}public void onCapabilitiesChanged(Network n,NetworkCapabilities cap){changed();}};try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(networkCallback);}catch(Exception e){networkCallback=null;}}
  void unwatchNetwork(){if(networkCallback!=null){try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}networkCallback=null;}}
  void fetchRates(){long now=SystemClock.elapsedRealtime();if(!active||!startupWorkDue(2)||!prefs.getBoolean("currency_enabled",true)||ratesBusy||!ClockEstimate.due(now,ratesAttempt,300000))return;ratesAttempt=now;ratesBusy=true;new Thread(()->{try{CurrencyWidget.fetch(this);}finally{h.post(()->{ratesBusy=false;if(active)screen.invalidate();});}},"rates").start();}
@@ -308,7 +384,6 @@ public class MainActivity extends Activity {
  int focusSlot(){return drawer?10000+extraIndex:top?5000+topIndex:selected;}
  public boolean onKeyDown(int code,KeyEvent e){
   if(code>=19&&code<=23||code==66||code==4)effects.input();
-  HomeEffects.power(e);
   if(code==KeyEvent.KEYCODE_MENU){if(e.getRepeatCount()==0&&!moving)settings();return true;}
   if(code==23||code==66){if(e.getRepeatCount()==0){longPress=false;confirmDown=true;e.startTracking();}return true;}
   if(code==4&&(drawer||moving)){backToApps();return true;}
