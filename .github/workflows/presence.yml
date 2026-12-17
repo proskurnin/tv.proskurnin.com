@@ -1,19 +1,19 @@
 name: Go presence
 on:
   push:
-    paths: ['integrations/server/presence/**', 'integrations/server/device_status.py', '.github/workflows/presence.yml']
+    paths: ['integrations/server/presence/**', 'integrations/server/*.py', 'scripts/bench-presence.py', '.github/workflows/presence.yml']
   pull_request:
-    paths: ['integrations/server/presence/**', 'integrations/server/device_status.py', '.github/workflows/presence.yml']
+    paths: ['integrations/server/presence/**', 'integrations/server/*.py', 'scripts/bench-presence.py', '.github/workflows/presence.yml']
 permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: integrations/server/presence
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
           go-version: 'stable'
@@ -21,3 +21,12 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build .
+      - name: Test HTTPS switching and rollback with isolated Nginx
+        working-directory: .
+        run: |
+          sudo apt-get update -qq
+          cd "$RUNNER_TEMP"
+          apt-get download nginx
+          dpkg-deb -x nginx_*.deb local-nginx
+          cd "$GITHUB_WORKSPACE"
+          PATH="$RUNNER_TEMP/local-nginx/usr/sbin:$PATH" python3 scripts/bench-presence.py
