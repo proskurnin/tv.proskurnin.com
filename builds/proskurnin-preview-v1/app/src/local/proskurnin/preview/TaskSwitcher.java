@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.provider.Settings;
 import android.text.TextUtils;
@@ -109,7 +110,10 @@ final class TaskSwitcher {
         strip.setFocusable(false);
         LinearLayout tiles = new LinearLayout(host);
         strip.addView(tiles);
-        content.addView(strip);
+        LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (!history.apps.isEmpty()) row.setMargins(0, dp(4), 0, dp(16));
+        content.addView(strip, row);
         if (history.apps.isEmpty()) text("Здесь появятся недавно открытые приложения");
         stopButton = button("Остановить…", () -> stop(selected));
         stopButton.setId(View.generateViewId());
@@ -122,7 +126,10 @@ final class TaskSwitcher {
         for (TaskHistory.Entry entry : history.apps) {
             View tile = tile(entry);
             tile.setNextFocusDownId(stopButton.getId());
-            tiles.addView(tile, dp(152), -2);
+            LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(
+                    dp(152), LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (tiles.getChildCount() > 0) cell.setMarginStart(dp(8));
+            tiles.addView(tile, cell);
             if (tiles.getChildCount() == initial + 1) focus = tile;
         }
         Button recents = button("Недавние задачи Android", this::recents);
@@ -141,7 +148,11 @@ final class TaskSwitcher {
         tile.setGravity(Gravity.CENTER);
         tile.setFocusable(true);
         tile.setPadding(dp(4), dp(4), dp(4), dp(4));
-        tile.setBackground(LauncherDialogs.focus(host));
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_selected, -android.R.attr.state_focused,
+                -android.R.attr.state_pressed}, LauncherDialogs.shape(host, 0xff25374a, 0xff6989a8, 12));
+        background.addState(new int[]{}, LauncherDialogs.focus(host));
+        tile.setBackground(background);
         ImageView image = new ImageView(host);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         if (entry.artwork != null) image.setImageBitmap(entry.artwork.bitmap);
