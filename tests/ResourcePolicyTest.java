@@ -15,6 +15,10 @@ public class ResourcePolicyTest {
         return file;
     }
     public static void main(String[] args) throws Exception {
+        check(posterSample(342,513)==1 && posterSample(768,1024)==1);
+        check(posterSample(769,1024)==2 && posterSample(342,2049)==4);
+        check(posterSample(-1,1)==0 && posterSample(1,0)==0);
+        check(posterSample(Integer.MAX_VALUE,1)==4194304);
         check(posterLimit(256*MIB-1)==0 && posterLimit(256*MIB)==4*MIB);
         check(posterLimit(512*MIB-1)==4*MIB && posterLimit(512*MIB)==20*MIB);
         File dir = Files.createTempDirectory("launcher-test").toFile();

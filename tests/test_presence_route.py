@@ -30,3 +30,18 @@ class RouteTests(unittest.TestCase):
                 deploy_api.main()
             remote.assert_called_once()
             self.assertIn('then cat', remote.call_args.args[1])
+
+    def test_gateway_roundtrip(self):
+        routes = []
+        for path in route.ROUTES:
+            match = '^~' if path.endswith('/') else '='
+            routes.append(f'location {match} /tv-api/v1/{path} {{\n    proxy_pass http://127.0.0.1:18788;\n}}')
+        original = '\n'.join(routes + [route.location('handoff')])
+        staged = route.render(original, 'durable')
+        updated = route.gateway(staged, True)
+        self.assertEqual(updated.count(':18792;'), 10)
+        self.assertEqual(route.render(route.gateway(updated, False), 'handoff'), original)
+        with self.assertRaises(RuntimeError):
+            route.check_deploy(updated)
+        with self.assertRaises(ValueError):
+            route.gateway(staged.replace(':18788;', ':18790;', 1), True)

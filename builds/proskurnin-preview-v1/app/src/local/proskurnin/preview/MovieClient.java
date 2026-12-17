@@ -131,15 +131,29 @@ final class MovieClient {
   return new JSONObject().put("id",id).put("title",shortText(detail.optString("title"),160)).put("original_title",shortText(detail.optString("original_title"),160)).put("year",detail.optString("release_date","").split("-")[0]).put("runtime",detail.optInt("runtime",0)).put("original_language",detail.optString("original_language","")).put("overview",shortText(detail.optString("overview"),1600)).put("keywords",keywords).put("genres",genres).put("rating",detail.optDouble("vote_average",0)).put("popularity",detail.optDouble("popularity",0));
  }
  static String shortText(String s,int limit){return s.length()<=limit?s:s.substring(0,limit);}
+ private static Bitmap decodePoster(File file,byte[] bytes,CancellationSignal signal){
+  BitmapFactory.Options options=new BitmapFactory.Options();
+  options.inJustDecodeBounds=true;
+  if(file!=null)BitmapFactory.decodeFile(file.getPath(),options);
+  else BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+  int sample=ResourcePolicy.posterSample(options.outWidth,options.outHeight);
+  if(sample==0)return null;
+  signal.throwIfCanceled();
+  options.inJustDecodeBounds=false;
+  options.inSampleSize=sample;
+  options.inPreferredConfig=Bitmap.Config.RGB_565;
+  return file!=null?BitmapFactory.decodeFile(file.getPath(),options)
+                   :BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
+ }
  static Bitmap poster(Context context,String path,android.os.CancellationSignal signal)throws Exception{
   if(!path.matches("/[A-Za-z0-9_-]+\\.jpg"))return null;
   signal.throwIfCanceled();File dir=new File(context.getCacheDir(),"movie-posters");dir.mkdirs();File file=new File(dir,path.substring(1));
-  if(file.isFile()&&file.length()<=1048576){Bitmap saved=BitmapFactory.decodeFile(file.getPath());if(saved!=null){file.setLastModified(System.currentTimeMillis());return saved;}file.delete();}
+  if(file.isFile()&&file.length()<=1048576){Bitmap saved=decodePoster(file,null,signal);if(saved!=null){file.setLastModified(System.currentTimeMillis());return saved;}file.delete();}
   HttpURLConnection c=(HttpURLConnection)new URL(ApiEndpoint.validate(ApiClient.privateJson(context,"api-client.json").getString("base_url"))+"tmdb/poster"+path).openConnection();
   signal.setOnCancelListener(()->c.disconnect());
   try{signal.throwIfCanceled();c.setRequestProperty("Authorization","Bearer "+ApiClient.privateJson(context,"api-client.json").getString("token"));c.setConnectTimeout(4000);c.setReadTimeout(16000);c.setInstanceFollowRedirects(false);if(c.getResponseCode()!=200)return null;
    ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1){signal.throwIfCanceled();if(out.size()+n>1048576)return null;out.write(b,0,n);}}
-   BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=1;options.inPreferredConfig=Bitmap.Config.RGB_565;byte[] bytes=out.toByteArray();Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);signal.throwIfCanceled();
+   byte[] bytes=out.toByteArray();Bitmap image=decodePoster(null,bytes,signal);signal.throwIfCanceled();
    if(image!=null)synchronized(MovieClient.class){
     signal.throwIfCanceled();
     long free=dir.getUsableSpace();

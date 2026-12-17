@@ -74,6 +74,9 @@ func (c credentials) identify(value string) string {
 }
 
 type service struct {
+	mirror  *http.Client
+	postMu  sync.Mutex
+	path    string
 	auth    credentials
 	mu      sync.Mutex
 	devices map[string]object
@@ -83,6 +86,9 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	reply := func(code int, data object) { w.WriteHeader(code); _ = json.NewEncoder(w).Encode(data) }
+	if s.path != "" {
+		w.Header().Set("X-Presence-Mode", "durable")
+	}
 	id := s.auth.identify(r.Header.Get("Authorization"))
 	if id == "" || len(r.Header.Values("Authorization")) != 1 {
 		reply(401, object{"error": "unauthorized"})
@@ -108,6 +114,10 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		reply(200, object{"now": now, "devices": devices})
 	case "POST":
+		if id == "serverops-monitor" {
+			reply(403, object{"error": "forbidden"})
+			return
+		}
 		var report object
 		if r.URL.RawQuery == "" && r.ContentLength > 0 && r.ContentLength <= 4096 {
 			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
@@ -119,10 +129,17 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(400, object{"error": "invalid_parameters"})
 			return
 		}
-		s.mu.Lock()
-		report["received"] = time.Now().Unix()
-		s.devices[id] = report
-		s.mu.Unlock()
+		if s.mirror != nil {
+			s.postMu.Lock()
+			defer s.postMu.Unlock()
+		}
+		if err := s.put(id, report); err != nil {
+			reply(503, object{"error": "storage_unavailable"})
+			return
+		}
+		if s.mirror != nil && !s.backup(r.Header.Get("Authorization"), report) {
+			log.Print("standby status copy unavailable")
+		}
 		reply(200, object{"ok": true})
 	default:
 		w.Header().Set("Allow", "GET, POST")
@@ -133,7 +150,15 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func main() {
 	path := flag.String("config", "/etc/proskurnin-api/presence.json", "private JSON with device hashes")
 	transition := flag.Bool("handoff", false, "use the existing local Python relay for authentication and state")
+	state := flag.String("state", "", "private snapshot path for persistent mode")
+	initialize := flag.Bool("seed", false, "initialize snapshot from authenticated stdin and exit")
+	gateway := flag.Bool("gateway", false, "enable allowlisted launcher API routes")
+	mirror := flag.Bool("standby", false, "best effort copy of accepted reports to local Python during rollback window")
 	flag.Parse()
+	if *mirror && *state == "" || *transition && (*state != "" || *initialize || *gateway) || *initialize && *state == "" {
+		log.Fatal("incompatible modes")
+	}
+	addr := "127.0.0.1:18791"
 	var handler http.Handler
 	if *transition {
 		handler = newHandoff()
@@ -142,9 +167,30 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		handler = &service{auth: auth, devices: make(map[string]object)}
+		if *initialize {
+			if err := seed(*state, auth, os.Stdin); err != nil {
+				log.Fatal(err)
+			}
+			return
+		}
+		svc := &service{auth: auth, path: *state, devices: make(map[string]object)}
+		if *state != "" {
+			addr = "127.0.0.1:18792"
+			if *mirror {
+				svc.mirror = newHandoff().client
+				svc.mirror.Timeout = 600 * time.Millisecond
+			}
+			svc.devices, err = restore(*state, auth, time.Now().Unix())
+			if err != nil {
+				log.Fatal(err)
+			}
+		}
+		handler = svc
+		if *gateway {
+			handler = newGateway(svc)
+		}
 	}
-	server := http.Server{Addr: "127.0.0.1:18791", Handler: handler,
-		ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
+	server := http.Server{Addr: addr, Handler: handler,
+		ReadTimeout: 5 * time.Second, WriteTimeout: 65 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	log.Fatal(server.ListenAndServe())
 }

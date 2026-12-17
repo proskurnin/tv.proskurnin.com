@@ -7,12 +7,12 @@
 
 | Компонент | Стек |
 | --- | --- |
-| [Сервис состояния телевизоров](integrations/server/presence/) | **Go**, стандартная библиотека. [Сборка и подключение](docs/GO_PRESENCE.md) |
+| [Сервис состояния телевизоров](integrations/server/presence/) | **Go**, стандартная библиотека, сохранение состояния на диске. [Сборка и подключение](docs/GO_PRESENCE.md) |
 | [Лаунчер Standard и Universal](builds/proskurnin-preview-v1/app/) | Java, Android SDK |
-| [API-шлюз и интеграции](integrations/server/) | Python 3, OpenAI, TMDB, YouTube, погода |
+| [API-шлюз и интеграции](integrations/server/) | Go, Python 3, OpenAI, TMDB, YouTube, погода |
 | [Пульт](builds/proskurnin-remote-v1/) и [сайт](site/) | Java, HTML, CSS, JavaScript |
 
-С 18 декабря 2026 года рабочий сервис на Go принимает события включения, работы и сна телевизоров. В переходном режиме Python проверяет права доступа и хранит состояние. Переносимый комплект Universal по умолчанию использует Python.
+С 18 декабря 2026 года Go обслуживает десять маршрутов на рабочем шлюзе. Он проверяет ключи устройств и сохраняет состояние телевизоров на диске. Python обеспечивает интеграции с поставщиками и получает резервную копию событий. Переносимый комплект Universal по умолчанию использует Python.
 
 Доступен переносимый профиль **Universal** для Android TV/Google TV без обязательного root: [комплект и инструкция](docs/UNIVERSAL.md), [матрица функций](docs/UNIVERSAL_FEATURES.md), [API-сервер](docs/UNIVERSAL_SERVER.md).
 
@@ -81,4 +81,4 @@ python3 scripts/check-publish.py
 
 ## Переносимый архив
 
-`python3 scripts/package-universal.py` собирает APK/bridge заново, запускает проверки и создаёт `dist/Proskurnin-TV-Universal-1.43.zip`. Никаких подключений к ТВ, установки, смены Home или развёртывания VPS. В архив включаются только разрешённые исходники и собственные приложения; внешние кинотеатры перечислены в [каталоге](docs/UNIVERSAL_APPS.md). Все новые проверки на реальном ТВ — [чек-лист](docs/UNIVERSAL_TESTING.md).
+`python3 scripts/package-universal.py` собирает APK/bridge заново, запускает проверки и создаёт `dist/Proskurnin-TV-Universal-1.60.0.zip`. Никаких подключений к ТВ, установки, смены Home или развёртывания VPS. В архив включаются только разрешённые исходники и собственные приложения; внешние кинотеатры перечислены в [каталоге](docs/UNIVERSAL_APPS.md). Все новые проверки на реальном ТВ — [чек-лист](docs/UNIVERSAL_TESTING.md).

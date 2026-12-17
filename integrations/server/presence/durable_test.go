@@ -1,0 +1,119 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func testCreds() credentials {
+	result := credentials{}
+	for _, key := range []string{"tv-a", "tv-b", "serverops-monitor"} {
+		hash := sha256.Sum256([]byte(key))
+		result[key] = hash[:]
+	}
+	return result
+}
+func invoke(h http.Handler, method, path, token, body string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Header.Set("Authorization", token)
+	r.Header.Set("X-TV-Subscribers", "1")
+	r.Header.Set("Cookie", "discard")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+func TestDurable(t *testing.T) {
+	path := t.TempDir() + "/state.json"
+	now := time.Now().Unix()
+	auth := testCreds()
+	data := fmt.Sprintf(`{"now":%d,"devices":{"tv-a":{"received":%d,"event":"beat","seq":3},"tv-b":{"received":%d,"event":"off","seq":1}}}`, now, now-300, now-50000)
+	if seed(path, auth, strings.NewReader("{}")) == nil {
+		t.Fatal("empty accepted")
+	}
+	if err := seed(path, auth, strings.NewReader(data)); err != nil {
+		t.Fatal(err)
+	}
+	if seed(path, auth, strings.NewReader(data)) == nil {
+		t.Fatal("overwrote state")
+	}
+	records, err := restore(path, auth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &service{path: path, auth: auth, devices: records, mirror: &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		return nil, fmt.Errorf("standby offline")
+	})}}
+	post := `{"event":"beat","seq":4}`
+	if invoke(s, "POST", endpoint, "serverops-monitor", post).Code != 403 {
+		t.Fatal("monitor wrote")
+	}
+	if invoke(s, "POST", endpoint, "tv-a", post).Code != 200 {
+		t.Fatal("write failed")
+	}
+	records, err = restore(path, auth, now+60000)
+	if err != nil || records["tv-a"]["seq"] != json.Number("4") || records["tv-b"]["received"] != now-50000 {
+		t.Fatal("restart lost records")
+	}
+	s.path = path + "/bad"
+	if invoke(s, "POST", endpoint, "tv-b", post).Code != 503 || s.devices["tv-b"]["event"] != "off" {
+		t.Fatal("failed write acknowledged")
+	}
+	for _, bad := range []string{strings.Replace(data, "tv-a", "other", 1), strings.Replace(data, "off", "unknown", 1), "{}", "{"} {
+		if err := os.WriteFile(path, []byte(bad), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := restore(path, auth, now); err == nil {
+			t.Fatal("bad state accepted")
+		}
+	}
+}
+
+func TestGateway(t *testing.T) {
+	h := newGateway(&service{auth: testCreds()})
+	for _, path := range []string{"network/speed", "dream/catalog", "tmdb/movie/123?language=ru-RU", "youtube/channel?interval=300"} {
+		if !gatewayRoute(httptest.NewRequest("GET", "/tv-api/v1/"+path, nil)) {
+			t.Fatal(path)
+		}
+	}
+	for _, path := range []string{"unknown", "dream/../api", "tmdb/%2e%2e", "ai/chat", "network/speed?q=x"} {
+		if invoke(h, "GET", "/tv-api/v1/"+path, "tv-a", "").Code != 400 {
+			t.Fatal(path)
+		}
+	}
+	if invoke(h, "POST", "/tv-api/v1/ai/chat", "tv-a", strings.Repeat("x", 32769)).Code != 400 {
+		t.Fatal("oversize")
+	}
+	if invoke(h, "GET", "/tv-api/v1/youtube/channel", "wrong", "").Code != 401 {
+		t.Fatal("unknown token")
+	}
+	if invoke(h, "GET", "/tv-api/v1/youtube/channel", "serverops-monitor", "").Code != 403 {
+		t.Fatal("monitor allowed")
+	}
+}
+func TestProxy(t *testing.T) {
+	h := gatewayWithTransport(&service{auth: testCreds()}, transportFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "127.0.0.1:18788" || r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "tv-a" {
+			t.Fatal("routing")
+		}
+		if (r.Header.Get("X-TV-Subscribers") == "1") != (r.URL.Path == "/tv-api/v1/youtube/channel") {
+			t.Fatal("subscriber header")
+		}
+		return &http.Response{Header: http.Header{}, StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok"))}, nil
+	}))
+	for path := range postLimits {
+		if invoke(h, "POST", "/tv-api/v1/"+path, "tv-a", "{}").Body.String() != "ok" {
+			t.Fatal(path)
+		}
+	}
+	if invoke(h, "GET", "/tv-api/v1/youtube/channel?interval=300", "tv-a", "").Body.String() != "ok" {
+		t.Fatal("channel")
+	}
+}

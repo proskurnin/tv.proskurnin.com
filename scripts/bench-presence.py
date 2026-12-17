@@ -78,7 +78,7 @@ def main(tmp, stack, handoff):
     tls = ssl.create_default_context(cafile=str(tmp / "cert.pem"))
     ports = {"go": 18791, "python": 18788 if handoff else free_port()}
     check(ports["python"] != ports["go"], "port collision")
-    for reserved in ports.values():
+    for reserved in [*ports.values(), 18792]:
         with socket.socket() as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind((HOST, reserved))
@@ -282,6 +282,55 @@ http {{
         exercise(c)
     finally:
         c.close()
+    if handoff:
+        # Keep the second TV asleep while the relay loses all of its memory.
+        def direct(port):
+            return http.client.HTTPConnection(HOST, port, timeout=4)
+
+        snapshot = request(direct(18788), monitor)
+        check(snapshot["devices"]["universal"]["event"] == "off", "sleeping fixture")
+        durable = [tmp / "presence", "-gateway", "-standby", "-state", tmp / "state.json", "-config", cfg]
+        sp.run([*durable, "-seed"], input=json.dumps(snapshot).encode(), check=True)
+
+        def start(args, port, cwd=tmp):
+            proc = launch(args, cwd)
+            for _ in range(100):
+                check(proc.poll() is None, "process exited unexpectedly")
+                try:
+                    with socket.create_connection((HOST, port), timeout=1):
+                        return proc
+                except ConnectionRefusedError:
+                    time.sleep(.05)
+            raise RuntimeError("startup timeout")
+
+        gateway = start(durable, 18792)
+        c = direct(18792)
+        check(request(c, monitor)["devices"] == snapshot["devices"], "seed mismatch")
+        request(c, keys["standard"], b'{"event":"on","seq":101}')
+        check(request(direct(18788), monitor)["devices"]["tv-sdx43"]["seq"] == 101, "standby missed event")
+        stop(servers["python"])
+        request(c, keys["standard"], b'{"event":"beat","seq":102}')
+        saved = request(c, monitor)["devices"]
+        check(saved["tv-sdx43"]["seq"] == 102, "independent write")
+        c.close()
+        stop(gateway)
+        relay = start([sys.executable, "-B", "-c", RELAY, "18788", cfg], 18788, MODULE.parent)
+        check(not request(direct(18788), monitor)["devices"], "relay not empty")
+        old = keys["standard"]
+        keys["standard"] = "Bearer " + secrets.token_urlsafe()
+        config = json.loads(cfg.read_text())
+        config["device_auth_sha256"] = hashlib.sha256(keys["standard"].encode()).hexdigest()
+        cfg.write_text(json.dumps(config))
+        relay.send_signal(signal.SIGHUP)
+        gateway = start(durable, 18792)
+        c = direct(18792)
+        request(c, old, status=401)
+        check(request(c, monitor)["devices"] == saved, "restore after key rotation")
+        request(c, keys["standard"], b'{"event":"beat","seq":103}')
+        check(request(c, monitor)["devices"]["universal"] == saved["universal"], "lost sleeping TV")
+        check(len(request(direct(18788), monitor)["devices"]) == 1, "expected partial standby")
+        c.close()
+        print("Durable state, sleeping TV, independent write, restart and rotation OK")
     print(json.dumps(results, indent=2))
     print("HTTPS Python -> Go -> Python OK. Rows: p50 ms, p95 ms, backend RSS MiB")
 

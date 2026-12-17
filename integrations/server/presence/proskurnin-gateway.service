@@ -1,0 +1,26 @@
+[Unit]
+Description=Proskurnin TV API gateway and persistent TV status
+After=network.target
+
+[Service]
+User=tv-gateway
+Group=tv-gateway
+StateDirectory=proskurnin-gateway
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/opt/proskurnin-gateway/gateway -gateway -state /var/lib/proskurnin-gateway/state.json -config /etc/proskurnin-gateway/auth.json -standby
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
