@@ -52,6 +52,10 @@ def clip(text: str, limit: int = 320) -> str:
 
 def parse_changelog(text: str) -> list[dict]:
     """Sections '## …' newest first → entries oldest first."""
+    # Older entries sometimes join the address to the preceding word.
+    text = re.sub(
+        r'(?<!\d)(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))'
+        r'(?:\.\d{1,3}){2}(?!\d)(?::\d{1,5})?', '[локальный IP]', text)
     entries = []
     for block in re.split(r'^## ', text, flags=re.M)[1:]:
         lines = block.splitlines()

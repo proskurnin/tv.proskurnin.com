@@ -26,6 +26,12 @@ SAMPLE = """# Журнал
 
 
 class ChangelogTest(unittest.TestCase):
+    def test_private_addresses_in_headings_and_body(self):
+        entry, = build_site.parse_changelog(
+            '## ТВ 192.168.1.2\n- адрес10.1.2.3:5555,172.31.0.4, версия 1.58.0')
+        self.assertEqual(entry['title'], 'ТВ [локальный IP]')
+        self.assertEqual(entry['items'], ['адрес[локальный IP],[локальный IP], версия 1.58.0'])
+
     def test_sample(self):
         entries = build_site.parse_changelog(SAMPLE)
         self.assertEqual([e['title'] for e in entries], ['Более ранние этапы', 'Исследование 4K', '1.39 (code 51)'])
