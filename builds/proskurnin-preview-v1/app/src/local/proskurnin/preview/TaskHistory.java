@@ -6,6 +6,7 @@ import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Process;
@@ -88,13 +89,19 @@ final class TaskHistory {
                 "com.android.systemui", "local.proskurnin.homerouter", "local.proskurnin.remote"));
         for (Intent systemIntent : new Intent[]{
                 new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-                new Intent(android.provider.Settings.ACTION_SETTINGS)}) {
+                new Intent(android.provider.Settings.ACTION_SETTINGS),
+                new Intent(android.provider.Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
+                new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", c.getPackageName(), null))}) {
             for (ResolveInfo r : pm.queryIntentActivities(systemIntent, 0)) excluded.add(r.activityInfo.packageName);
         }
         for (String pkg : packages) {
             if (Thread.currentThread().isInterrupted()) break;
             if (excluded.contains(pkg)) continue;
             try {
+                // Both histories outlive a force-stop. Recheck Android's per-user
+                // flag each time, so cancellation and a later relaunch work too.
+                if ((pm.getApplicationInfo(pkg, 0).flags & ApplicationInfo.FLAG_STOPPED) != 0) continue;
                 Intent intent = launchIntent(c, pkg);
                 if (intent == null) continue;
                 ActivityInfo activity = pm.getActivityInfo(intent.getComponent(), 0);

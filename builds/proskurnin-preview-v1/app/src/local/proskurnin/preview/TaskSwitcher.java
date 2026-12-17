@@ -43,6 +43,8 @@ final class TaskSwitcher {
     private final boolean fromHome;
     private Thread reader;
     private String selected;
+    private View selectedTile;
+    private Button stopButton;
 
     TaskSwitcher(Activity host, boolean fromHome, boolean routed, long end,
                  Runnable onBack, Runnable onDismiss) {
@@ -108,17 +110,21 @@ final class TaskSwitcher {
         LinearLayout tiles = new LinearLayout(host);
         strip.addView(tiles);
         content.addView(strip);
+        if (history.apps.isEmpty()) text("Здесь появятся недавно открытые приложения");
+        stopButton = button("Остановить…", () -> stop(selected));
+        stopButton.setId(View.generateViewId());
+        stopButton.setEnabled(!history.apps.isEmpty());
+        stopButton.setSingleLine();
+        stopButton.setEllipsize(TextUtils.TruncateAt.END);
         String first = history.apps.isEmpty() ? null : history.apps.get(0).pkg;
         int initial = TaskFocus.initial(fromHome, history.sourcePackage, first, history.apps.size());
         View focus = null;
         for (TaskHistory.Entry entry : history.apps) {
             View tile = tile(entry);
+            tile.setNextFocusDownId(stopButton.getId());
             tiles.addView(tile, dp(152), -2);
             if (tiles.getChildCount() == initial + 1) focus = tile;
         }
-        if (history.apps.isEmpty()) text("Здесь появятся недавно открытые приложения");
-        Button stop = button("Остановить…", () -> stop(selected));
-        stop.setEnabled(!history.apps.isEmpty());
         Button recents = button("Недавние задачи Android", this::recents);
         button("Все приложения в настройках ТВ", () -> open(new Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)));
         if (focus == null) focus = recents;
@@ -130,6 +136,7 @@ final class TaskSwitcher {
 
     private View tile(TaskHistory.Entry entry) {
         LinearLayout tile = new LinearLayout(host);
+        tile.setId(View.generateViewId());
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER);
         tile.setFocusable(true);
@@ -147,7 +154,15 @@ final class TaskSwitcher {
         label.setEllipsize(TextUtils.TruncateAt.END);
         tile.addView(label);
         tile.setContentDescription(entry.label);
-        tile.setOnFocusChangeListener((view, focused) -> { if (focused) selected = entry.pkg; });
+        tile.setOnFocusChangeListener((view, focused) -> {
+            if (!focused) return;
+            if (selectedTile != null) selectedTile.setSelected(false);
+            selectedTile = view;
+            view.setSelected(true);
+            selected = entry.pkg;
+            stopButton.setText("Остановить «" + entry.label + "»…");
+            stopButton.setNextFocusUpId(view.getId());
+        });
         tile.setOnClickListener(v -> {
             if (open(TaskHistory.launchIntent(host, entry.pkg))) record(host.getSharedPreferences("preview", 0), entry.pkg);
         });
@@ -156,7 +171,8 @@ final class TaskSwitcher {
     }
 
     private void stop(String pkg) {
-        if (pkg != null) open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)));
+        if (pkg != null) open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private boolean open(Intent intent) {
