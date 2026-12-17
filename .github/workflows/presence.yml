@@ -1,9 +1,9 @@
 name: Go presence
 on:
   push:
-    paths: ['integrations/server/presence/**', 'integrations/server/*.py', 'scripts/bench-presence.py', '.github/workflows/presence.yml']
+    paths: ['integrations/server/presence/**', 'integrations/server/*.py', 'scripts/bench-presence.py', 'tests/test_presence_route.py', '.github/workflows/presence.yml']
   pull_request:
-    paths: ['integrations/server/presence/**', 'integrations/server/*.py', 'scripts/bench-presence.py', '.github/workflows/presence.yml']
+    paths: ['integrations/server/presence/**', 'integrations/server/*.py', 'scripts/bench-presence.py', 'tests/test_presence_route.py', '.github/workflows/presence.yml']
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,9 @@ jobs:
         with:
           go-version: 'stable'
           cache: false
+      - name: Verify Nginx routing and deployment guard
+        working-directory: .
+        run: python3 -m unittest discover -s tests -p 'test_presence_route.py'
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build .

@@ -1,0 +1,22 @@
+[Unit]
+Description=Proskurnin TV presence handoff
+After=proskurnin-api-relay.service
+
+[Service]
+DynamicUser=yes
+ExecStart=/opt/proskurnin-presence/presence -handoff
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

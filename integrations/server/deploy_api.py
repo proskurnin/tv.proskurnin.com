@@ -4,6 +4,7 @@ import hashlib,json,os,secrets,shlex,subprocess
 from pathlib import Path
 from datetime import datetime,timezone
 from settings import ROOT,load
+import presence_route
 
 RU='root@188.120.240.175';US='ubuntu@40.160.252.24'
 def remote(host,command,body=None):
@@ -26,6 +27,8 @@ def private_json(path,data):
     fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
     with os.fdopen(fd,'w') as f:json.dump(data,f)
 def main():
+    current=remote(RU,f"if test -f {presence_route.SNIPPET}; then cat {presence_route.SNIPPET}; fi")
+    presence_route.check_deploy(current)
     settings=load()
     if any(settings.api_routes[k]!='us' for k in ('OPENAI','YOUTUBE_DATA')):raise ValueError('This deploy requires US routes for OpenAI and YouTube Data API')
     device=secret('api-device-token');relay=secret('api-relay-token')
@@ -147,8 +150,8 @@ WantedBy=multi-user.target
     snippet+='location ^~ /tv-api/v1/tmdb/ {\n    limit_req zone=proskurnin_tmdb burst=20 nodelay;\n    limit_req_status 429;\n    client_max_body_size 1k;\n    limit_except GET { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_read_timeout 20s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
     snippet+='location ^~ /tv-api/v1/dream/ {\n    limit_except GET { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_buffering off;\n    proxy_read_timeout 30s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
     snippet+='location = /tv-api/v1/network/speed {\n    limit_except GET { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_buffering off;\n    gzip off;\n    proxy_read_timeout 12s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
-    snippet+='location = /tv-api/v1/device/status {\n    limit_req zone=proskurnin_yt burst=6 nodelay;\n    limit_req_status 429;\n    client_max_body_size 4k;\n    limit_except GET POST { deny all; }\n    proxy_pass http://127.0.0.1:18788;\n    proxy_set_header Authorization $http_authorization;\n    proxy_read_timeout 10s;\n    proxy_connect_timeout 2s;\n    access_log off;\n}\n'
-    put(RU,'/etc/nginx/snippets/proskurnin-api-relay.conf',snippet)
+    snippet+=presence_route.location('python')+'\n'
+    put(RU,presence_route.SNIPPET,snippet)
     remote(RU,'python3 -',"from pathlib import Path\np=Path('/etc/nginx/sites-available/ru01-placeholder.conf')\ns=p.read_text()\nneedle='    ssl_protocols TLSv1.2 TLSv1.3;'\nline='    include /etc/nginx/snippets/proskurnin-api-relay.conf;'\nassert s.count(needle)==1\nif line not in s:p.write_text(s.replace(needle,needle+'\\n'+line))\n")
     try:
         remote(RU,'nginx -t && systemctl daemon-reload && systemctl enable proskurnin-api-relay && systemctl restart proskurnin-api-relay && systemctl reload nginx')

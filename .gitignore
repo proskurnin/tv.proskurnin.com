@@ -71,3 +71,4 @@
 /integrations/server/presence/*
 !/integrations/server/presence/go.mod
 !/integrations/server/presence/*.go
+!/integrations/server/presence/proskurnin-presence.service

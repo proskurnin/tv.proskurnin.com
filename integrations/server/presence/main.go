@@ -132,12 +132,19 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	path := flag.String("config", "/etc/proskurnin-api/presence.json", "private JSON with device hashes")
+	transition := flag.Bool("handoff", false, "use the existing local Python relay for authentication and state")
 	flag.Parse()
-	auth, err := load(*path)
-	if err != nil {
-		log.Fatal(err)
+	var handler http.Handler
+	if *transition {
+		handler = newHandoff()
+	} else {
+		auth, err := load(*path)
+		if err != nil {
+			log.Fatal(err)
+		}
+		handler = &service{auth: auth, devices: make(map[string]object)}
 	}
-	server := http.Server{Addr: "127.0.0.1:18790", Handler: &service{auth: auth, devices: make(map[string]object)},
+	server := http.Server{Addr: "127.0.0.1:18791", Handler: handler,
 		ReadTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192}
 	log.Fatal(server.ListenAndServe())
 }
