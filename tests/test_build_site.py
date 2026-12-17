@@ -32,6 +32,11 @@ class ChangelogTest(unittest.TestCase):
         self.assertEqual(entry['title'], 'ТВ [локальный IP]')
         self.assertEqual(entry['items'], ['адрес[локальный IP],[локальный IP], версия 1.58.0'])
 
+    def test_internal_archive_names_stay_local(self):
+        entry, = build_site.parse_changelog(
+            '## ТВ\n- Резерв `backups/test/private/old.apk`. См. reports/test/private/.')
+        self.assertEqual(entry['items'], ['Резерв [локальный архив]. См. [локальный архив].'])
+
     def test_sample(self):
         entries = build_site.parse_changelog(SAMPLE)
         self.assertEqual([e['title'] for e in entries], ['Более ранние этапы', 'Исследование 4K', '1.39 (code 51)'])

@@ -56,6 +56,8 @@ def parse_changelog(text: str) -> list[dict]:
     text = re.sub(
         r'(?<!\d)(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))'
         r'(?:\.\d{1,3}){2}(?!\d)(?::\d{1,5})?', '[локальный IP]', text)
+    text = re.sub(r'(?<![\w/])(?:/var/backups|backups|reports|private)/[\w./-]*[\w/-]',
+                  '[локальный архив]', text)
     entries = []
     for block in re.split(r'^## ', text, flags=re.M)[1:]:
         lines = block.splitlines()

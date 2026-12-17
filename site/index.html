@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Proskurnin TV — свой главный экран для Android TV</title>
-<meta name="description" content="Proskurnin TV — собственный лаунчер для домашнего Android TV: шесть главных приложений, погода, курсы, YouTube, подбор фильмов с AI и пульт в телефоне.">
+<meta name="description" content="Proskurnin TV для Sber и Xiaomi. Диспетчер по двойному Home, история просмотров, поиск кино, голосовой AI, фотосерии и пульт с телефона.">
 <link rel="canonical" href="https://tv.proskurnin.com/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Proskurnin TV">
@@ -27,8 +27,8 @@
   <nav class="menu" aria-label="Разделы" data-t-aria="menu">
     <a class="nav" href="#features" data-t="m1">Возможности</a>
     <a class="nav" href="#remote" data-t="m2">Пульт</a>
-    <a class="nav" href="#log" data-t="m3">Как делался</a>
-    <a class="nav" href="#limits" data-t="m4">Границы</a>
+    <a class="nav" href="#log" data-t="m3">Выпуски</a>
+    <a class="nav" href="#profiles" data-t="m4">Профили</a>
   </nav>
   <div class="bar-r">
     <time id="clock" aria-live="off"></time>
@@ -39,9 +39,9 @@
 <main id="top">
   <section class="hero">
     <div class="hero-text">
-      <p class="kicker" data-t="kicker">Лаунчер для Android TV</p>
-      <h1 data-t="h1">Свой главный экран для обычного телевизора</h1>
-      <p class="lead" data-t="lead">Proskurnin TV заменяет стандартный главный экран: шесть любимых приложений, погода, курсы, YouTube, подбор фильмов с AI и пульт в телефоне. Сделан под один конкретный телевизор.</p>
+      <p class="kicker" data-t="kicker">Android TV · Sber и Xiaomi</p>
+      <h1 data-t="h1">Один главный экран для двух ТВ</h1>
+      <p class="lead" data-t="lead">Дважды нажмите Home, чтобы сменить приложение. Найдите все части фильма или вспомните, что смотрели на прошлой неделе. Управляйте с пульта или телефона.</p>
       <div class="cta">
         <a class="btn nav" href="#features" data-t="cta1">Что умеет</a>
         <a class="btn ghost nav" href="https://github.com/proskurnin/tv.proskurnin.com" target="_blank" rel="noopener" data-t="cta2">Исходники на GitHub ↗</a>
@@ -64,25 +64,54 @@
   <section class="sec" id="features">
     <header class="sec-head">
       <p class="kicker"><span class="num">01</span> <span data-t="s1k">Главный экран</span></p>
-      <h2 data-t="s1h">Всё нужное — в одном ряду</h2>
-      <p data-t="s1p">Выберите плитку мышкой или стрелками и нажмите Enter — как на пульте.</p>
+      <h2 data-t="s1h">Что умеет Proskurnin TV</h2>
+      <p data-t="s1p">Выберите плитку мышью или стрелками. Нажмите Enter, чтобы узнать подробности.</p>
     </header>
     <div class="tiles">
-      <button class="tile nav" type="button" data-f="apps" data-shot-id="home-app-menu" style="--c:#00A9F4"><b data-t="t-apps">Шесть главных</b><span data-t="t-apps-s">Любимые приложения в одном ряду</span><p class="more" data-t="t-apps-d">В главном ряду — до шести приложений, остальные открываются стрелкой вниз. Долгий OK на плитке открывает меню: переместить, заменить, убрать с главного экрана или спрятать в папку «Прочее». Двойной Home открывает недавние приложения. OK переключает на выбранное, долгий OK открывает настройки остановки. При переходе к кнопке остановки карточка остаётся выделенной. После принудительной остановки приложение исчезает до следующего запуска. Диспетчер также доступен в верхнем ряду. Порядок сохраняется. Баннеры сначала появляются из локального кэша, затем обновляются в фоне при изменении приложений.</p></button>
-      <button class="tile nav" type="button" data-f="other" data-shot-id="folder-other" style="--c:#304FFE"><b data-t="t-other">«Прочее»</b><span data-t="t-other-s">Папка для лишнего</span><p class="more" data-t="t-other-d">Системные и редко нужные приложения уходят в «Прочее»: они остаются установленными и работают, но не мешают в списках. Вернуть приложение можно из той же папки.</p></button>
-      <button class="tile nav" type="button" data-f="weather" data-shot-id="weather" style="--c:#00BF55"><b data-t="t-weather">Погода</b><span data-t="t-weather-s">С отметкой актуальности</span><p class="more" data-t="t-weather-d">Погода приходит из Open-Meteo, при сбое — из wttr.in, у каждого источника свой маршрут. Под ней указано время данных поставщика, а не время запроса: видно, насколько они свежие.</p></button>
-      <button class="tile nav" type="button" data-f="rates" data-shot-id="rates" style="--c:#FFD600"><b data-t="t-rates">Курсы</b><span data-t="t-rates-s">USD, EUR, CNY и BTC</span><p class="more" data-t="t-rates-d">Доллар, евро, юань и биткоин в долларах: изменение к предыдущему дню и графики за 7 дней прямо на главном экране.</p></button>
-      <button class="tile nav" type="button" data-f="youtube" data-shot-id="home" style="--c:#FF1744"><b data-t="t-yt">YouTube</b><span data-t="t-yt-s">Подписчики и конфетти</span><p class="more" data-t="t-yt-d">Поздравление нового публичного подписчика с именем, конфетти, звуком и QR-кодом канала. Доступно демо. Счётчик подписчиков канала на главном экране — через доступ к YouTube только на чтение. SmartTube запускается из главного ряда; если приложения нет, лаунчер так и скажет.</p></button>
-      <button class="tile nav" type="button" data-f="movies" data-shot-id="movie-pick" style="--c:#FF7900"><b data-t="t-movies">Что посмотреть</b><span data-t="t-movies-s">Киносерии и история просмотров</span><p class="more" data-t="t-movies-d">В истории можно найти просмотры за прошлую неделю, выбрать кинотеатр и увидеть прогресс, если плеер его передаёт. Сбор медиасессий включается отдельно. Введите название серии или уточните часть и год. AI учитывает пожелания по жанру и длительности. Поиск фильмов с постером, кратким сюжетом и рейтингом TMDB. Во время поиска видны текущий этап и прошедшие секунды. Кнопка копирует название фильма в буфер. Вставка доступна, если её поддерживает поле поиска кинотеатра. Зелёная плитка означает, что карточка найдена, красная — что точного совпадения нет. В большой карточке проверяются все восемь кинотеатров: найденные карточки, прямые переходы и условия просмотра показаны отдельно. Карточка распознаёт приложение Okko на Xiaomi и Sber. На Sber локальный журнал собирает доступные записи приложений; у каждого из восьми источников виден статус. Неизвестные даты и завершение просмотра не выдумываются. Ручные отметки сохраняются отдельно.</p></button>
-      <button class="tile nav" type="button" data-f="ai" data-shot-id="assistant" style="--c:#AA00FF"><b data-t="t-ai">Диалог с AI</b><span data-t="t-ai-s">Вопрос голосом — ответ на экране</span><p class="more" data-t="t-ai-d">Последний ответ можно повторить без новой загрузки. Кнопка Back отменяет запрос. В режиме «Диалог» после ответа включается микрофон для следующего вопроса. Тишина, ошибка, Back или выход останавливают режим. Требуется физическая проверка микрофона конкретного ТВ.</p></button>
+      <button class="tile nav" type="button" data-f="tasks" style="--c:#00A9F4"><b data-t="t-tasks">Диспетчер задач</b><span data-t="t-tasks-s">Дважды нажмите Home</span><p class="more" data-t="t-tasks-d">Диспетчер показывает до 12 недавних приложений. Без доступа к статистике видны запуски из лаунчера. OK открывает приложение, ↓ ведёт к кнопке остановки, ↑ возвращает к выбранной карточке. Остановку подтверждают в Android. После неё приложение исчезает до нового запуска.</p></button>
+      <button class="tile nav" type="button" data-f="movies" data-shot-id="movie-services" style="--c:#FF7900"><b data-t="t-movies">Поиск кино</b><span data-t="t-movies-s">Все части фильма по порядку</span><p class="more" data-t="t-movies-d">Введите «Назад в будущее», чтобы увидеть части по дате выхода. Уточните номер или год. Для полного списка нужен доступ к коллекциям TMDB на сервере. В карточке фильма видны постер, сюжет, рейтинг и результаты поиска по восьми кинотеатрам. Условия просмотра определяет выбранный сервис.</p></button>
+      <button class="tile nav" type="button" data-f="watch" style="--c:#FF7900"><b data-t="t-watch">История кино</b><span data-t="t-watch-s">Что я смотрел на прошлой неделе?</span><p class="more" data-t="t-watch-d">Откройте «Кино → История». Запрос о прошлой неделе выбирает предыдущую календарную неделю. Отфильтруйте записи по кинотеатру или дате. Позиция и процент видны, если их сообщает плеер. Доступ к медиасессиям включается отдельно через системное разрешение на уведомления. Ручные отметки сохраняются отдельно.</p></button>
+      <button class="tile nav" type="button" data-f="ai" style="--c:#AA00FF"><b data-t="t-ai">Диалог с AI</b><span data-t="t-ai-s">Подбор кино и озвучка ответов</span><p class="more" data-t="t-ai-d">Попросите подобрать комедию до 90 минут или уточните жанр и настроение. В режиме «Диалог» микрофон ждёт окончания озвучки. Последний ответ можно прослушать снова без новой загрузки. Back отменяет запрос. Подбор и озвучка зависят от настроенного сервера и поддержки микрофона.</p></button>
       <button class="tile nav" type="button" data-f="bg" data-shot-id="settings-background" style="--c:#00A9F4"><b data-t="t-bg">Фоны</b><span data-t="t-bg-s">Миниатюры и память ТВ</span><p class="more" data-t="t-bg-d">В каталоге видны миниатюры, размер серий и свободное место. Выберите лимит от 20 до 200 МиБ. Пейзажи меняются по времени суток с плавным переходом: наборы «Горы и озёра» и «Море», своё расписание или фиксированный период. Пять бесплатных серий 24 Hour Wallpaper можно загрузить, выбрать и удалить с пульта. Загруженные серии работают без сети и меняют кадр каждые два часа.</p></button>
-      <button class="tile nav" type="button" data-f="dream" data-shot-id="settings-screensaver" style="--c:#00BF55"><b data-t="t-dream">Заставка</b><span data-t="t-dream-s">Видео без интернета</span><p class="more" data-t="t-dream-d">Заставка держит до пяти роликов в локальном кэше (до 300 МБ) и обновляет их в фоне, поэтому запускается сразу и не зависит от сети.</p></button>
-      <button class="tile nav" type="button" data-f="effects" data-shot-id="home" style="--c:#008C95"><b data-t="t-effects">Эффекты и звуки</b><span data-t="t-effects-s">Кинескоп и звук стрелок</span><p class="more" data-t="t-effects-d">На главном экране изображение сжимается в светящуюся точку и раскрывается при пробуждении. Видимость эффекта зависит от прошивки. Звуки перемещения можно отключить отдельно.</p></button>
-      <button class="tile nav" type="button" data-f="power" data-shot-id="power-menu" style="--c:#FF1744"><b data-t="t-power">Питание</b><span data-t="t-power-s">Своё меню из трёх действий</span><p class="more" data-t="t-power-d">Вместо системного окна по удержанию Power открывается собственное меню из трёх действий в стиле лаунчера. Его можно отключить в настройках — тогда вернётся системное. Для Sber отдельный помощник использует проверенную команду самостоятельного перезапуска.</p></button>
       <button class="tile nav" type="button" data-f="speed" data-shot-id="home" style="--c:#00A9F4"><b data-t="t-speed">Скорость сети</b><span data-t="t-speed-s">Удерживайте OK для нового замера</span><p class="more" data-t="t-speed-d">Выберите значок сети, чтобы увидеть скорость загрузки до сервера. Успешный результат сохраняется на 30 минут. После смены сети можно сразу измерить скорость заново. Короткое нажатие OK открывает настройки сети.</p></button>
+      <button class="tile nav" type="button" data-f="apps" data-shot-id="home-app-menu" style="--c:#00A9F4"><b data-t="t-apps">Шесть главных</b><span data-t="t-apps-s">Любимые приложения в одном ряду</span><p class="more" data-t="t-apps-d">В главном ряду помещается шесть приложений. Нажмите ↓ для полного списка. Удерживайте OK, чтобы переместить плитку, заменить её или убрать в «Прочее». Порядок сохраняется.</p></button>
+      <button class="tile nav" type="button" data-f="other" data-shot-id="folder-other" style="--c:#304FFE"><b data-t="t-other">«Прочее»</b><span data-t="t-other-s">Папка для лишнего</span><p class="more" data-t="t-other-d">Системные и редко нужные приложения уходят в «Прочее»: они остаются установленными и работают, но не мешают в списках. Вернуть приложение можно из той же папки.</p></button>
+      <button class="tile nav" type="button" data-f="home" data-shot-id="home" style="--c:#FF7900"><b data-t="t-home">Кнопка Home</b><span data-t="t-home-s">Один раз, дважды или удержать</span><p class="more" data-t="t-home-d">Одно нажатие открывает Proskurnin, два быстрых — диспетчер задач. Удержание открывает штатный главный экран. В настройках кнопок можно выбрать интервал от 250 до 500 мс. По умолчанию он равен 350 мс. Для жестов нужна служба Home.</p></button>
+      <button class="tile nav" type="button" data-f="stats" style="--c:#008C95"><b data-t="t-stats">Состояние ТВ</b><span data-t="t-stats-s">CPU, память и свободное место</span><p class="more" data-t="t-stats-d">На главном экране видны общая загрузка CPU, занятая оперативная память и свободное место. На Xiaomi для CPU нужен отдельный сборщик. При подключённом мониторинге ТВ сообщает о включении и выключении экрана и каждые пять минут передаёт состояние, пока экран включён. История фильмов в отчёт не входит.</p></button>
+      <button class="tile nav" type="button" data-f="rates" data-shot-id="rates" style="--c:#FFD600"><b data-t="t-rates">Курсы</b><span data-t="t-rates-s">Пары валют и графики</span><p class="more" data-t="t-rates-d">Выберите валютные пары и их порядок в настройках виджета. На главном экране видны курс, изменение за день и график за неделю.</p></button>
+      <button class="tile nav" type="button" data-f="weather" data-shot-id="weather" style="--c:#00BF55"><b data-t="t-weather">Погода</b><span data-t="t-weather-s">С отметкой актуальности</span><p class="more" data-t="t-weather-d">Погода приходит из Open-Meteo, при сбое — из wttr.in, у каждого источника свой маршрут. Под ней указано время данных поставщика, а не время запроса: видно, насколько они свежие.</p></button>
+      <button class="tile nav" type="button" data-f="youtube" data-shot-id="home" style="--c:#FF1744"><b data-t="t-yt">YouTube</b><span data-t="t-yt-s">Подписчики и конфетти</span><p class="more" data-t="t-yt-d">При новой публичной подписке лаунчер на девять секунд показывает имя, конфетти и QR-код канала. Звук можно отключить. Для реальных уведомлений владелец канала настраивает доступ на сервере. Демонстрация работает без сети.</p></button>
+      <button class="tile nav" type="button" data-f="effects" data-shot-id="home" style="--c:#008C95"><b data-t="t-effects">Звуки и эффекты</b><span data-t="t-effects-s">Звук стрелок по желанию</span><p class="more" data-t="t-effects-d">Откройте «Оформление экрана → Эффекты и звуки». Здесь можно отключить звук перемещения по главному экрану. У эффекта кинескопа в 1.58.2 отдельный переключатель.</p></button>
       <button class="tile nav" type="button" data-f="history" data-shot-id="settings" style="--c:#008C95"><b data-t="t-history">История изменений</b><span data-t="t-history-s">Что нового в лаунчере</span><p class="more" data-t="t-history-d">Откройте настройки, нажмите ↑ на первом пункте и выберите версию кнопкой OK. Стрелками ↑ и ↓ листайте выпуски от новых к старым. История доступна без интернета.</p></button>
-      <button class="tile nav" type="button" data-f="boot" data-shot-id="boot" style="--c:#304FFE"><b data-t="t-boot">Загрузка</b><span data-t="t-boot-s">PROSKURNIN · TV SYSTEM</span><p class="more" data-t="t-boot-d">Телевизор включается с собственной заставкой: белый экран, надпись PROSKURNIN · TV SYSTEM и семь цветных квадратов, которые плавно появляются и мерцают по очереди.</p></button>
-      <button class="tile nav" type="button" data-f="home" data-shot-id="home" style="--c:#FF7900"><b data-t="t-home">Кнопка Home</b><span data-t="t-home-s">Свой экран и прежний</span><p class="more" data-t="t-home-d">Короткое нажатие Home открывает Proskurnin TV, долгое — прежний главный экран Google TV. Привычные системные экраны остаются под рукой. Для Sber добавлен отдельный возврат Proskurnin при автоматическом появлении Google после сна.</p></button>
+      <button class="tile nav" type="button" data-f="dream" data-shot-id="settings-screensaver" style="--c:#00BF55"><b data-t="t-dream">Заставка</b><span data-t="t-dream-s">Видео без интернета</span><p class="more" data-t="t-dream-d">Заставка держит до пяти роликов в локальном кэше (до 300 МБ) и обновляет их в фоне, поэтому запускается сразу и не зависит от сети.</p></button>
+      <button class="tile nav" type="button" data-f="power" data-shot-id="power-menu" style="--c:#FF1744"><b data-t="t-power">Питание</b><span data-t="t-power-s">Меню питания на Sber</span><p class="more" data-t="t-power-d">На настроенном Sber удержание Power открывает меню лаунчера с тремя действиями. В настройках можно вернуть системное окно. На Xiaomi питанием управляет штатное меню.</p></button>
+      <button class="tile nav" type="button" data-f="boot" data-shot-id="boot" style="--c:#304FFE"><b data-t="t-boot">Загрузка</b><span data-t="t-boot-s">Заставка Sber при запуске</span><p class="more" data-t="t-boot-d">Белый экран PROSKURNIN TV SYSTEM и семь цветных квадратов появляются при загрузке доработанного Sber. Это отдельная настройка конкретной прошивки. Установка лаунчера не меняет загрузку Xiaomi.</p></button>
+    </div>
+  </section>
+
+  <section class="sec" id="profiles">
+    <header class="sec-head">
+      <p class="kicker" data-t="profileTag">Профили лаунчера</p>
+      <h2 data-t="profileTitle">Standard и Universal</h2>
+      <p data-t="profileLead">Оба профиля используют один лаунчер. Различия касаются кнопок, запуска и доступа к функциям телевизора.</p>
+    </header>
+    <div class="profiles">
+      <article>
+        <h3>Standard <span>Sber SDX-43U4123B</span></h3>
+        <dl>
+          <dt>Home</dt><dd data-t="stdHome">Служба обрабатывает нажатия. Системные запросы принимает HomeRouter. Отдельная логика возвращает Proskurnin после сна.</dd>
+          <dt data-t="keys">Пульт</dt><dd data-t="stdKeys">Кнопка помощника вызывает подбор кино или диалог. Доступно меню питания Sber.</dd>
+          <dt>CPU</dt><dd data-t="stdCPU">Лаунчер читает общую загрузку процессора напрямую.</dd>
+        </dl>
+      </article>
+      <article>
+        <h3>Universal <span>Xiaomi MiTV-MSSP1</span></h3>
+        <dl>
+          <dt>Home</dt><dd data-t="uniHome">На Xiaomi системным экраном остаётся Google. Служба Home открывает Proskurnin и сохраняет доступ к Google по удержанию.</dd>
+          <dt data-t="keys">Пульт</dt><dd data-t="uniKeys">Кнопка Mi вызывает подбор кино или диалог. Микрофон и питание остаются штатными.</dd>
+          <dt>CPU</dt><dd data-t="uniCPU">На этой модели Android закрывает счётчики для приложений. Отдельный сборщик передаёт общую загрузку. На Xiaomi 5925 настроено его восстановление на самом ТВ.</dd>
+        </dl>
+      </article>
     </div>
   </section>
 
@@ -111,7 +140,7 @@
     <header class="sec-head">
       <p class="kicker"><span class="num">03</span> <span data-t="s3k">Как делался</span></p>
       <h2 data-t="s3h">Каждое изменение — версия, проверка и откат</h2>
-      <p data-t="s3p">Журнал ниже собирается из CHANGELOG проекта автоматически. Листайте стрелками ← →, Enter — подробнее.</p>
+      <p data-t="s3p">Журнал ниже собирается из CHANGELOG проекта автоматически. Новые выпуски идут первыми. Листайте стрелками ← →, нажмите Enter для подробностей.</p>
     </header>
     <ul class="rules">
       <li data-t="p1"><b>Ключи — на сервере.</b> В приложении нет ни одного ключа API: запросы идут через свой шлюз.</li>
@@ -124,22 +153,22 @@
 
   <section class="sec two" id="limits">
     <div>
-      <header class="sec-head"><p class="kicker"><span class="num">04</span> <span data-t="s4k">Границы</span></p><h2 data-t="s4h">Честно о том, чего нет</h2></header>
+      <header class="sec-head"><p class="kicker"><span class="num">04</span> <span data-t="s4k">Границы</span></p><h2 data-t="s4h">Что зависит от телевизора</h2></header>
       <ul class="points">
-        <li data-t="l1">Сделано под один телевизор на Android 9 (плата m7332). Это не прошивка для всех: на другой модели запускать нельзя.</li>
+        <li data-t="l1">Оба профиля проверяются на Android 9. На других моделях управление кнопками, голос и доступ к системной статистике зависят от прошивки.</li>
         <li data-t="l2">Интерфейс работает в Full HD, 4K-панель получает растянутую картинку. Настоящий 4K пока исследуется.</li>
         <li data-t="l3">На проверенном Sber самостоятельный перезапуск подтверждён; повторные циклы и работа пункта меню после обновления помощника ещё требуют проверки.</li>
-        <li data-t="l4">Прямой переход зависит от кинотеатра и найденной карточки. Доступность просмотра проверяет сам сервис. Локальный журнал Sber дополняет ручные отметки; это не полная история аккаунтов.</li>
+        <li data-t="l4">Кинотеатры сами определяют доступность фильмов. Записи на ТВ могут охватывать только часть истории аккаунта.</li>
       </ul>
     </div>
     <div>
       <header class="sec-head"><p class="kicker"><span class="num">05</span> <span data-t="s5k">Дальше</span></p><h2 data-t="s5h">Что в планах</h2></header>
       <ul class="points next">
-        <li data-t="n1">Интерфейс в 4K с переключателем Full HD / 4K и автоматическим возвратом.</li>
-        <li data-t="n2">Повторные проверки перезагрузки, сна и выключения.</li>
+        <li data-t="n1">Убрать эффект кинескопа при включении и выключении экрана.</li>
+        <li data-t="n2">Проверить, что занимает место на Sber и сколько можно освободить.</li>
         <li data-t="n3">Проверка офлайн-каталога и смены фотосерий на обоих ТВ.</li>
-        <li data-t="n4">Расширение прямых переходов и доступных локальных источников истории кинотеатров.</li>
-        <li data-t="n5">Точнее подбор: отрицания, длительность, язык, мультфильм или фильм.</li>
+        <li data-t="n4">Проверить кнопки Home, возврат из диспетчера и запуск счётчика CPU после перезагрузки Xiaomi.</li>
+        <li data-t="n5">Проверить прогресс просмотра в разных плеерах и озвучку через динамики обоих ТВ.</li>
       </ul>
     </div>
   </section>

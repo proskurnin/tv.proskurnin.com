@@ -14,55 +14,75 @@
 
   // ── Language: saved choice > #en/#ru > browser (EN only without Russian) > RU ──
   const EN = {
-    m1: 'Features', m2: 'Remote', m3: 'How it was built', m4: 'Limits', menu: 'Sections',
-    kicker: 'Launcher for Android TV',
-    h1: 'A home screen of my own for an ordinary TV',
-    lead: 'Proskurnin TV replaces the stock home screen: six favourite apps, weather, exchange rates, YouTube, AI movie picks and a remote on the phone. Built for one specific TV.',
+    "t-tasks": "Task switcher",
+    "t-tasks-s": "Double-press Home",
+    "t-tasks-d": "See up to 12 recent apps. Without usage access the list shows apps opened from the launcher. OK opens an app, \u2193 selects the stop button and \u2191 returns to the selected tile. Confirm a force stop in Android. The app disappears until you open it again.",
+    "t-watch": "Watch history",
+    "t-watch-s": "What did I watch last week?",
+    "t-watch-d": "Open Movies \u2192 History. Asking about last week selects the previous calendar week. Filter local entries by service or date. Position and progress appear when the player reports them. Media sessions require optional notification access in Android. Manual marks are kept separately.",
+    "t-stats": "TV status",
+    "t-stats-s": "CPU, memory and free space",
+    "t-stats-d": "The home screen shows total CPU use, RAM use and free storage. Xiaomi needs a separate CPU helper. When monitoring is configured, the TV reports screen wake and sleep and sends a status update every five minutes while awake. These reports exclude viewing history.",
+    "profileTag": "Launcher profiles",
+    "profileTitle": "Standard and Universal",
+    "profileLead": "Both profiles run the same launcher. They differ in how they handle buttons, startup and access to TV features.",
+    "keys": "Remote",
+    "stdHome": "The Home service handles key presses. HomeRouter handles system requests. A Sber adapter restores Proskurnin after sleep.",
+    "stdKeys": "The assistant key opens film picks or voice chat. A custom Sber power menu is available.",
+    "stdCPU": "The launcher reads total processor usage directly.",
+    "uniHome": "Google stays the default home on Xiaomi. The Home service opens Proskurnin and keeps Google a long press away.",
+    "uniKeys": "The Mi key opens movie picks or voice chat. The microphone and power keys keep their stock actions.",
+    "uniCPU": "Android on this model restricts access to CPU counters. A helper reports total usage. On Xiaomi firmware 5925, the TV is configured to restart the helper automatically.",
+
+    m1: 'Features', m2: 'Remote', m3: 'Releases', "m4": "Profiles", menu: 'Sections',
+    "kicker": "Android TV · Sber and Xiaomi",
+    "h1": "One home screen for two TVs",
+    "lead": "Double-press Home to switch apps. Find every film in a series or look up what you watched last week. Use the TV remote or your phone.",
     cta1: 'What it does', cta2: 'Source on GitHub ↗', 'cap-home': 'Proskurnin TV home screen',
     facts: 'Project in numbers', f1: 'launcher releases in the changelog', f2: 'days from the first experiments to the current version',
     f3: 'current version · remote <span id="f-remote">—</span>', f4: 'API keys inside the app — they live on the server',
-    s1k: 'Home screen', s1h: 'Everything you need in one row', s1p: 'Pick a tile with the mouse or the arrow keys and press Enter — just like on the remote.',
-    't-apps': 'Top six', 't-apps-s': 'Favourite apps in one row', 't-apps-d': 'The main row holds up to six apps; the rest are one press of the down arrow away. A long OK on a tile opens a menu: move, replace, remove from the home screen or hide in the “Other” folder. Double-press Home to see recent apps. Press OK to switch or hold OK to open app settings. The selected tile stays highlighted when you move to the stop button. Force-stopped apps disappear until you launch them again. The switcher is also in the top row. The order is kept. Banners load from the local cache first and refresh in the background when apps change.',
+    s1k: 'Home screen', "s1h": "What Proskurnin TV can do", "s1p": "Pick a tile with the mouse or arrow keys. Press Enter for details.",
+    't-apps': 'Top six', 't-apps-s': 'Favourite apps in one row', "t-apps-d": "Pin up to six apps. Press ↓ to see all apps. Hold OK to move a tile, replace it or put it in “Other”. The launcher remembers the order.",
     't-other': '“Other”', 't-other-s': 'A folder for the clutter', 't-other-d': 'System and rarely used apps go to “Other”: they stay installed and working but no longer clutter the lists. An app can be brought back from the same folder.',
     't-weather': 'Weather', 't-weather-s': 'With a freshness stamp', 't-weather-d': 'Weather comes from Open-Meteo, falling back to wttr.in, each over its own route. It shows the provider’s data time, not the request time, so you can see how fresh it is.',
-    't-rates': 'Rates', 't-rates-s': 'USD, EUR, CNY and BTC', 't-rates-d': 'Dollar, euro, yuan and bitcoin in dollars: change against the previous day and 7-day charts right on the home screen.',
-    't-yt': 'YouTube', 't-yt-s': 'Subscribers and confetti', 't-yt-d': 'Celebrate new public subscribers with a name, confetti, a chime and a channel QR code. Try the demo. A subscriber counter for the channel on the home screen, with read-only YouTube access. SmartTube starts from the main row; if it is missing, the launcher says so.',
-    't-movies': 'What to watch', 't-movies-s': 'Film series and viewing history', 't-movies-d': 'Find last week’s views, filter by streaming service and see progress when available. Media session recording is optional. Search by series, part or year. AI considers genre and runtime preferences. Movie search with posters, plot summaries and TMDB ratings. See the current search step and elapsed time. Copy the movie title to the clipboard. Pasting depends on support in the cinema app’s search field. Green tiles show a match and red tiles show that no exact match was found. The large movie card checks all eight services, showing found cards, direct links and viewing options separately. The movie card recognizes the Okko app on Xiaomi and Sber TVs. On Sber, a local journal collects available app records and shows the status of all eight sources. Unknown viewing dates and completion are kept unknown. Manual marks remain separate.',
-    't-ai': 'AI chat', 't-ai-s': 'Ask by voice, read on screen', 't-ai-d': 'Replay the last answer without downloading it again. Back cancels a request. Conversation mode listens for another question after the answer. Silence, errors, Back or leaving the screen stop the mode. The microphone still needs a physical check on each TV.',
+    't-rates': 'Rates', "t-rates-s": "Currency pairs and charts", "t-rates-d": "Choose and reorder currency pairs in widget settings. The home screen shows rates, daily changes and a seven-day chart.",
+    't-yt': 'YouTube', 't-yt-s': 'Subscribers and confetti', "t-yt-d": "A new public subscription triggers a nine-second celebration with a name, confetti and a channel QR code. The sound is optional. Live alerts require the channel owner to configure server access. The demo works offline.",
+    "t-movies": "Movie search", "t-movies-s": "Film series in release order", "t-movies-d": "Try “Back to the Future” to see the films in release order. Narrow the search by part or year. The complete list requires server support for TMDB collections. Each film has a poster, synopsis, rating and search results across eight streaming services. The service determines playback access.",
+    't-ai': 'AI chat', "t-ai-s": "Film picks and spoken replies", "t-ai-d": "Ask for a comedy under 90 minutes, or specify a genre and mood. In conversation mode the microphone waits until the spoken reply ends. Replay the last answer without downloading it again. Back cancels the request. Voice features depend on the server and microphone support.",
     't-bg': 'Backgrounds', 't-bg-s': 'Previews and storage', 't-bg-d': 'Browse thumbnails, check free space and set a storage limit from 20 to 200 MiB. Landscapes follow the time of day with a smooth transition: “Mountains and lakes” and “Sea” sets, a custom schedule or a fixed period. Use the remote to download, select or remove five free series from 24 Hour Wallpaper. Downloaded series work offline and change frames every two hours.',
     't-dream': 'Screensaver', 't-dream-s': 'Video without internet', 't-dream-d': 'The screensaver keeps up to five clips in a local cache (up to 300 MB) and refreshes them in the background, so it starts instantly and does not depend on the network.',
-    't-effects': 'Effects and sounds', 't-effects-s': 'CRT effect and navigation clicks', 't-effects-d': 'The home screen shrinks to a glowing dot and opens again on wake. Visibility depends on the TV firmware. Navigation clicks have a separate switch.',
-    't-power': 'Power', 't-power-s': 'A three-action menu of its own', 't-power-d': 'Holding Power opens the launcher’s own three-action menu instead of the system window. It can be switched off in settings to bring the system one back. On Sber, a separate helper uses the verified command for restarting without a Power press.',
-    't-home': 'Home button', 't-home-s': 'Its own screen and the old one', 't-home-d': 'A short Home press opens Proskurnin TV, a long one opens the stock Google TV home screen. The usual system screens stay within reach. A separate Sber adapter restores Proskurnin if Google appears automatically after sleep.',
+    "t-effects": "Sounds and effects", "t-effects-s": "Optional navigation clicks", "t-effects-d": "Open Appearance → Effects and sounds to mute home screen navigation clicks. The CRT effect has its own switch in 1.58.2.",
+    't-power': 'Power', "t-power-s": "Power menu on Sber", "t-power-d": "Hold Power on the configured Sber to open the launcher’s three power actions. You can restore the system dialog in settings. Xiaomi uses its own power menu.",
+    't-home': 'Home button', "t-home-s": "One press, two presses or hold", "t-home-d": "Press once for Proskurnin, twice for the task switcher or hold for the stock home screen. Set the double-press interval from 250 to 500 ms in remote settings. The default is 350 ms. These shortcuts require the Home service.",
     't-speed': 'Network speed', 't-speed-s': 'Hold OK to test again', 't-speed-d': 'Select the network icon to see download speed to the server. Successful results are saved for 30 minutes. Switching networks allows a new test right away. Press OK briefly to open network settings.',
     't-history': 'Release history', 't-history-s': 'What’s new in the launcher', 't-history-d': 'In Settings, press ↑ from the first item and select the version with OK. Use ↑ and ↓ to browse releases, newest first. The notes are in Russian and available offline.',
-    't-boot': 'Boot', 't-boot-s': 'PROSKURNIN · TV SYSTEM', 't-boot-d': 'The TV starts with its own boot screen: white background, PROSKURNIN · TV SYSTEM and seven coloured squares that fade in and blink in turn.',
+    't-boot': 'Boot', "t-boot-s": "Sber startup screen", "t-boot-d": "The customised Sber boots with a white PROSKURNIN TV SYSTEM screen and seven coloured squares. This is a separate firmware modification. Installing the launcher leaves Xiaomi’s boot screen intact.",
     s2k: 'Phone remote', s2h: 'A remote in the phone’s browser', s2p: 'No extra app: the page opens from a QR code on the TV screen.',
     r1: 'Home network only: no port is exposed to the internet, no cloud.', r2: 'Pairing by QR code and an on-screen code; the phone is confirmed on the TV.',
     r3: 'Arrows, OK, volume, quick app launch and typing into a field on the TV.', r4: 'Voice is recorded only while you press, up to 30 seconds. You can fix the recognised phrase before sending.',
     r5: 'Three voice modes: “Let’s talk”, “Find a movie” and “Into the TV field”.',
     'cap-remote1': 'Buttons and quick launch', 'cap-remote2': 'Voice: the phrase can be edited',
-    s3k: 'How it was built', s3h: 'Every change: a version, checks and a rollback', s3p: 'The log below is built automatically from the project changelog. Use ← → to browse, Enter for details.',
+    s3k: 'How it was built', s3h: 'Every change: a version, checks and a rollback', s3p: 'The log below is built automatically from the project changelog. Newest first. Use ← → to browse and Enter for details.',
     p1: '<b>Keys stay on the server.</b> The app has no API keys at all: requests go through its own gateway.',
     p2: '<b>The UI never waits for the network.</b> Background, weather and rates load in the background and stop when the screen is hidden.',
     p3: '<b>Read first, change later.</b> Any change to the TV starts with read-only diagnostics and a copy of the original state.',
     p4: '<b>Tested means tested on the TV.</b> Emulation is never passed off as a check with the physical remote.',
     releases: 'Releases',
-    s4k: 'Limits', s4h: 'Honest about what is missing',
-    l1: 'Built for one TV on Android 9 (m7332 board). It is not a firmware for everyone: do not run it on another model.',
+    s4k: 'Limits', "s4h": "What depends on the TV",
+    "l1": "Both profiles are tested on Android 9. Button handling, voice input and access to system statistics depend on the TV firmware.",
     l2: 'The UI runs in Full HD and the 4K panel gets an upscaled picture. Real 4K is still being researched.',
     l3: 'An independent restart has been confirmed on the tested Sber. Repeated cycles and the menu action after the helper update still need checking.',
-    l4: 'Direct links depend on the streaming app and a matching card. Playback availability is checked by the service. The local Sber journal supplements manual entries; it is not full account history.',
+    "l4": "Streaming services determine playback access. Local records may cover only part of the account history.",
     s5k: 'Next', s5h: 'What is planned',
-    n1: 'A 4K interface with a Full HD / 4K switch and automatic fallback.', n2: 'Repeat checks for restart, sleep and power-off.',
-    n3: 'Test offline previews and wallpaper rotation on both TVs.', n4: 'Expand direct movie links and available local viewing-history sources.',
-    n5: 'Better picks: negations, runtime, language, animated or live action.',
+    "n1": "Remove the CRT effect on screen wake and sleep.", "n2": "Measure storage usage on Sber and identify what can be freed.",
+    n3: 'Test offline previews and wallpaper rotation on both TVs.', "n4": "Test Home gestures, returning from the switcher and CPU readings after a Xiaomi restart.",
+    "n5": "Check playback progress across players and spoken responses on both TVs.",
     foot1: 'Proskurnin TV is a personal project for a home TV. <a class="nav" href="https://github.com/proskurnin/tv.proskurnin.com" target="_blank" rel="noopener">GitHub ↗</a> · <a class="nav" href="https://proskurnin.ru/" target="_blank" rel="noopener">proskurnin.ru ↗</a>',
     hint1: 'select', hint2: 'open', hint3: 'back', close: 'Back',
   };
   const META = {
     ru: { title: document.title, desc: $('meta[name="description"]').content },
-    en: { title: 'Proskurnin TV — a home screen of my own for Android TV', desc: 'Proskurnin TV is a custom launcher for a home Android TV: six main apps, weather, rates, YouTube, AI movie picks and a remote on the phone.' },
+    en: { title: 'Proskurnin TV — a home screen of my own for Android TV', desc: 'Proskurnin TV for Sber and Xiaomi. Double-press Home to switch apps, search viewing history, explore film series or use AI voice chat.' },
   };
   const ruText = new Map();
   $$('[data-t]').forEach((el) => ruText.set(el, el.innerHTML));
@@ -163,7 +183,9 @@
     const box = $('#releases');
     if (!box) return;
     box.replaceChildren();
-    (data.releases || []).forEach((r, i) => {
+    const releases = data.releases || [];
+    releases.slice().reverse().forEach((r, index) => {
+      const i = releases.length - 1 - index;
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'rel nav'; b.setAttribute('role', 'listitem'); b.dataset.rel = i;
       const v = document.createElement('span');
@@ -202,14 +224,78 @@
     $('#dlg-close').focus();
     $('.hint').classList.add('off');
   }
-  dlg.addEventListener('close', () => { if (lastFocus) lastFocus.focus({ preventScroll: true }); });
+  dlg.addEventListener('close', () => { if (!dlg.open && lastFocus) lastFocus.focus({ preventScroll: true }); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   $('#dlg-close').addEventListener('click', () => dlg.close());
+
+  function switcherDemo() {
+    const box = document.createElement('div');
+    box.className = 'switch-demo';
+    const hint = document.createElement('p');
+    hint.className = 'demo-hint';
+    hint.textContent = T('Демо · Выберите карточку и нажмите ↓', 'Demo · Choose a tile and press ↓');
+    const row = document.createElement('div');
+    const stop = document.createElement('button');
+    stop.className = 'nav demo-stop';
+    const reset = document.createElement('button');
+    reset.className = 'nav demo-reset';
+    reset.textContent = T('Показать все карточки', 'Reset demo');
+    reset.hidden = true;
+    reset.onclick = () => {
+      const fresh = switcherDemo();
+      box.replaceWith(fresh);
+      $('[aria-pressed="true"]', fresh).focus();
+    };
+    const note = document.createElement('p');
+    note.setAttribute('role', 'status');
+    note.textContent = T('Пример работает только на этой странице.', 'This example runs only on this page.');
+    let selected;
+    function pick(button) {
+      if (selected) selected.setAttribute('aria-pressed', 'false');
+      selected = button;
+      button.setAttribute('aria-pressed', 'true');
+      stop.textContent = T('Остановить «' + button.textContent + '»…', 'Stop ' + button.textContent + '…');
+    }
+    for (const label of [T('Кино', 'Movies'), T('Музыка', 'Music'), T('Спорт', 'Sports')]) {
+      const button = document.createElement('button');
+      button.className = 'nav';
+      button.textContent = label;
+      button.setAttribute('aria-pressed', 'false');
+      button.onfocus = () => pick(button);
+      button.onclick = () => { pick(button); stop.focus(); };
+      row.append(button);
+    }
+    pick(row.children[1]);
+    stop.onclick = () => {
+      const name = selected.textContent;
+      const next = selected.nextElementSibling || selected.previousElementSibling;
+      selected.remove();
+      reset.hidden = false;
+      note.textContent = T('«' + name + '» скрыто в демо. На ТВ остановку подтверждают в Android.',
+        name + ' hidden in this demo. On TV you confirm the stop in Android.');
+      stop.hidden = !next;
+      if (!next) hint.textContent = T('Демо · Список пуст', 'Demo · No recent apps');
+      (next || reset).focus();
+    };
+    box.addEventListener('keydown', (e) => {
+      if (e.target === selected && e.key === 'ArrowRight') (selected.nextElementSibling || selected).focus();
+      else if (e.target === selected && e.key === 'ArrowLeft') (selected.previousElementSibling || selected).focus();
+      else if (e.target === selected && e.key === 'ArrowDown') stop.focus();
+      else if (e.target === stop && e.key === 'ArrowUp') selected.focus();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    box.append(hint, row, stop, note, reset);
+    return box;
+  }
 
   $$('.tile').forEach((t) => t.addEventListener('click', () => {
     const p = document.createElement('p');
     p.innerHTML = $('.more', t).innerHTML;
-    openDialog($('b', t).textContent, [p], t.dataset.shotId);
+    const demo = t.dataset.f === 'tasks' ? switcherDemo() : null;
+    openDialog($('b', t).textContent, demo ? [demo, p] : [p], t.dataset.shotId);
+    if (demo) $$('button', demo)[1].focus();
   }));
   $('#releases').addEventListener('click', (e) => {
     const b = e.target.closest('.rel');
