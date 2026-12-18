@@ -5,7 +5,7 @@ from chat_contract import validate_chat,validate_speech,spoken_text
 import cinema_contract
 from transcription import transcribe
 from movie_contract import PICK_SCHEMA, PICK_PROMPT, VERIFY_SCHEMA, VERIFY_PROMPT, validate as validate_movies, verified, permits_alternative
-import base64,secrets
+import base64,secrets,subprocess
 import re
 from datetime import datetime,timezone,timedelta
 import hashlib
@@ -159,6 +159,33 @@ class Worker:
         return dict(data,subscriber_delta=count-previous['count'] if valid else None,
                     delta_day=str(today),baseline_day=yesterday,baseline_at=previous.get('at'),
                     delta_timezone='UTC',delta_approximate=True)
+    def channel_lookup(self, now):
+        helper=Path('/opt/proskurnin-worker/widget-data')
+        if helper.is_file():
+            try:
+                result=subprocess.run([str(helper),'-youtube'],input=self.config['youtube_api_key'].encode(),
+                                      stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=10)
+            except (OSError,subprocess.TimeoutExpired):
+                raise ApiError('provider_unavailable') from None
+            if result.returncode:
+                raise ApiError({2:'quota_or_rate_limit',3:'invalid_response'}.get(result.returncode,'provider_unavailable'))
+            data=json.loads(result.stdout)
+            if (not isinstance(data,dict) or data.get('channel_id')!='UCIJ1iB_5TQf-NUCkzrvXn4w'
+                    or not isinstance(data.get('fetched_at'),int) or not isinstance(data.get('hidden'),bool)
+                    or not data.get('title') or (not data['hidden'] and type(data.get('subscriber_count')) is not int)):
+                raise ApiError('invalid_response')
+            return data
+        # Standalone installations without the Go helper.
+        q=urllib.parse.urlencode({'part':'snippet,statistics','forHandle':'ProskurninLife'})
+        result=request_json('https://www.googleapis.com/youtube/v3/channels?'+q,{'X-Goog-Api-Key':self.config['youtube_api_key']},timeout=8)
+        channel=result.get('items',[None])[0]
+        if not channel or channel['id']!='UCIJ1iB_5TQf-NUCkzrvXn4w': raise ApiError('channel_not_found')
+        stats=channel['statistics'];hidden=bool(stats.get('hiddenSubscriberCount',False))
+        data={'channel_id':channel['id'],'handle':'@ProskurninLife','title':channel['snippet']['title'],
+              'subscriber_count':None if hidden else int(stats['subscriberCount']),
+              'hidden':hidden,'rounded':True,'fetched_at':int(now)}
+        return data
+
     def youtube(self, interval):
         if interval not in (300,600,900,1800,3600): raise ApiError('invalid_interval')
         with self.youtube_lock:
@@ -174,14 +201,7 @@ class Worker:
             if now<saved.get('retry_after',0):error=saved.get('error','provider_unavailable')
             else:
                 try:
-                    q=urllib.parse.urlencode({'part':'snippet,statistics','forHandle':'ProskurninLife'})
-                    result=request_json('https://www.googleapis.com/youtube/v3/channels?'+q,{'X-Goog-Api-Key':self.config['youtube_api_key']},timeout=8)
-                    channel=result.get('items',[None])[0]
-                    if not channel or channel['id']!='UCIJ1iB_5TQf-NUCkzrvXn4w': raise ApiError('channel_not_found')
-                    stats=channel['statistics'];hidden=bool(stats.get('hiddenSubscriberCount',False))
-                    data={'channel_id':channel['id'],'handle':'@ProskurninLife','title':channel['snippet']['title'],
-                          'subscriber_count':None if hidden else int(stats['subscriberCount']),
-                          'hidden':hidden,'rounded':True,'fetched_at':int(now)}
+                    data=self.channel_lookup(now)
                     atomic(path,{'data':data,'fetched_at':now})
                     return dict(self.youtube_trend(data,now),age_seconds=0,stale=False)
                 except (ApiError,KeyError,IndexError,TypeError,ValueError) as e:

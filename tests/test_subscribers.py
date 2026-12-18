@@ -62,3 +62,25 @@ class Subscribers(unittest.TestCase):
             self.assertEqual('subscribers' in body,wanted)
             self.assertEqual(body['subscriber_count'],42)
         service.subscribers.assert_called_once()
+
+class ChannelLookup(unittest.TestCase):
+    def test_helper_cache_quota_and_stale(self):
+        with tempfile.TemporaryDirectory() as d:
+            w=worker.Worker({'youtube_api_key':'fixture'},Path(d)/'cache')
+            valid=dict(channel_id='UCIJ1iB_5TQf-NUCkzrvXn4w',title='Test',fetched_at=1800000000,
+                       hidden=False,subscriber_count=12,rounded=True,handle='@ProskurninLife')
+            with patch.object(Path,'is_file',return_value=True), patch.object(worker.subprocess,'run') as run, \
+                    patch.object(worker.time,'time',return_value=1800000000) as clock:
+                run.return_value.returncode=0
+                run.return_value.stdout=json.dumps(valid).encode()
+                self.assertEqual(w.youtube(300)['subscriber_count'],12)
+                self.assertNotIn('fixture',str(run.call_args.args))
+                self.assertEqual(run.call_args.kwargs['input'],b'fixture')
+                self.assertFalse(w.youtube(300)['stale'])
+                self.assertEqual(run.call_count,1)
+                clock.return_value+=301
+                run.return_value.returncode=2
+                self.assertTrue(w.youtube(300)['stale'])
+                clock.return_value+=301
+                self.assertEqual(w.youtube(300)['error'],'quota_or_rate_limit')
+                self.assertEqual(run.call_count,2)

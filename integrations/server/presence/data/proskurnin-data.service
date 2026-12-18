@@ -1,0 +1,24 @@
+[Unit]
+Description=Proskurnin TV weather and rates
+After=network-online.target
+
+[Service]
+User=tv-data
+Group=tv-data
+ExecStart=/opt/proskurnin-data/widget-data
+Restart=on-failure
+RestartSec=5
+UMask=0077
+StateDirectory=proskurnin-data
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
