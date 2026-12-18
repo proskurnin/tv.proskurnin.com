@@ -21,17 +21,24 @@ const endpoint = "/tv-api/v1/device/status"
 type credentials map[string][]byte
 
 func load(path string) (credentials, error) {
-	var cfg struct {
-		Legacy  string            `json:"device_auth_sha256"`
-		Devices map[string]string `json:"device_auth_hashes"`
-	}
 	invalid := errors.New("invalid presence configuration or permissions")
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
 		return nil, invalid
 	}
 	data, err := os.ReadFile(path)
-	if err != nil || json.Unmarshal(data, &cfg) != nil || len(cfg.Devices) > 32 {
+	if err != nil {
+		return nil, invalid
+	}
+	return parseCredentials(data)
+}
+func parseCredentials(data []byte) (credentials, error) {
+	var cfg struct {
+		Legacy  string            `json:"device_auth_sha256"`
+		Devices map[string]string `json:"device_auth_hashes"`
+	}
+	invalid := errors.New("invalid presence configuration or permissions")
+	if json.Unmarshal(data, &cfg) != nil || len(cfg.Devices) > 32 {
 		return nil, invalid
 	}
 	ids := regexp.MustCompile("^[a-z0-9-]{1,48}$")
@@ -154,7 +161,23 @@ func main() {
 	initialize := flag.Bool("seed", false, "initialize snapshot from authenticated stdin and exit")
 	gateway := flag.Bool("gateway", false, "enable allowlisted launcher API routes")
 	mirror := flag.Bool("standby", false, "best effort copy of accepted reports to local Python during rollback window")
+	relay := flag.Bool("relay", false, "run the local RU provider relay")
+	lookup := flag.Bool("tmdb-lookup", false, "one US TMDB request via stdin")
 	flag.Parse()
+	if *lookup {
+		if *relay || *gateway || *mirror || *transition || *initialize || *state != "" {
+			log.Fatal("incompatible modes")
+		}
+		movieCLI()
+		return
+	}
+	if *relay {
+		if *gateway || *mirror || *transition || *initialize || *state != "" {
+			log.Fatal("incompatible modes")
+		}
+		runRelay(*path)
+		return
+	}
 	if *mirror && *state == "" || *transition && (*state != "" || *initialize || *gateway) || *initialize && *state == "" {
 		log.Fatal("incompatible modes")
 	}

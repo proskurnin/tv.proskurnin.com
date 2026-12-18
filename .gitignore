@@ -77,3 +77,5 @@
 /integrations/server/presence/data/*
 !/integrations/server/presence/data/*.go
 !/integrations/server/presence/data/proskurnin-data.service
+!/integrations/server/presence/proskurnin-relay.service
+!/integrations/server/presence/relay.conf

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 )
@@ -50,12 +51,16 @@ func gatewayWithTransport(s *service, transport http.RoundTripper) http.Handler 
 	return gatewayMedia(s, transport, "/opt/proskurnin-api/dream-media")
 }
 func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Handler {
+	native := os.Getenv("TV_NATIVE_RELAY") == "1"
 	upstream := &url.URL{Scheme: "http", Host: "127.0.0.1:18788"}
 	proxy := &httputil.ReverseProxy{
 		Transport: &movieCache{backend: transport, clock: time.Now},
 		ErrorLog:  log.New(io.Discard, "", 0),
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(upstream)
+			if native && relayRoute(p.In.URL.Path) {
+				p.Out.URL.Host = "127.0.0.1:18794"
+			}
 			p.Out.Header = make(http.Header)
 			p.Out.Header.Set("Authorization", p.In.Header.Get("Authorization"))
 			if p.In.Method == "POST" {

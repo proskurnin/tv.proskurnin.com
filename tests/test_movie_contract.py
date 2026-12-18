@@ -91,4 +91,24 @@ class MovieWorkerCache(unittest.TestCase):
    self.assertEqual(first,second);self.assertEqual(len(first['matches']),1);self.assertEqual(call.call_count,1)
    self.assertEqual(call.call_args.args[2]['model'],'gpt-4.1')
 
+
+class MovieHelperContract(unittest.TestCase):
+ def test_go_cache_and_credentials(self):
+  from unittest.mock import patch
+  from tmdb_proxy import Tmdb,TmdbError
+  import json
+  with patch.object(Path,'is_file',return_value=True),patch('tmdb_proxy.subprocess.run') as run:
+   run.return_value.returncode=0
+   run.return_value.stdout=b'{"id":7}'
+   worker=Tmdb('fixture')
+   for _ in range(2):
+    payload,kind,route=worker.get('/collection/7','language=ru-RU')
+    self.assertEqual((json.loads(payload),route),({'id':7},'us'))
+   self.assertEqual(run.call_count,1)
+   self.assertNotIn('fixture',str(run.call_args.args))
+   self.assertEqual(json.loads(run.call_args.kwargs['input'])['credential'],'fixture')
+   with self.assertRaises(TmdbError):worker.get('/poster/a.jpg','')
+   run.return_value.returncode=1
+   with self.assertRaises(TmdbError):worker.get('/movie/2','')
+
 if __name__=='__main__':unittest.main()

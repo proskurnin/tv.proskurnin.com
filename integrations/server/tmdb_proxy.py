@@ -1,4 +1,6 @@
 """Fixed TMDB metadata/poster requests; never an arbitrary URL proxy."""
+import subprocess
+from pathlib import Path
 import collections,json,re,threading,time,urllib.parse,urllib.request,urllib.error
 class TmdbError(Exception):pass
 class InvalidRequest(ValueError):pass
@@ -48,7 +50,20 @@ class Tmdb:
   route='ru' if self.relay else 'us'
   try:
    if now<self.retry.get(poster,0):raise TmdbError()
-   body,kind=self.fetch(url,headers,poster,4)
+   helper=Path('/opt/proskurnin-worker/tmdb-go')
+   if not self.relay and helper.is_file():
+    try:
+     payload=json.dumps(dict(path=path,query=query,credential=self.credential),ensure_ascii=False).encode()
+     result=subprocess.run([str(helper),'-tmdb-lookup'],input=payload,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=6)
+     body=result.stdout
+     if result.returncode or len(body)>1048576:raise TmdbError()
+     if poster:
+      if not body.startswith(bytes([255,216,255])):raise TmdbError()
+     elif not isinstance(json.loads(body),dict):raise TmdbError()
+     kind='image/jpeg' if poster else 'application/json; charset=utf-8'
+    except (OSError,ValueError,subprocess.TimeoutExpired):raise TmdbError() from None
+   else:
+    body,kind=self.fetch(url,headers,poster,4)
   except TmdbError:
    if not self.relay:raise
    self.retry[poster]=now+60

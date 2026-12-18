@@ -1,0 +1,23 @@
+[Unit]
+Description=Proskurnin TV RU provider relay
+After=network.target
+
+[Service]
+DynamicUser=yes
+LoadCredential=relay.json:/etc/proskurnin-api/relay.json
+ExecStart=/opt/proskurnin-relay/relay -relay -config %d/relay.json
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=192M
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target
