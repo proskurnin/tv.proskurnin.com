@@ -104,6 +104,23 @@ class WorkerSingleLookupTest(unittest.TestCase):
   for p in ('ivi','wink','kinopoisk','premier','zona'):self.assertFalse(out[p]['found'],p)
 
 class RobustnessTest(unittest.TestCase):
+ def test_bounded_batch_without_sqlite(self):
+  import tempfile,us_api_worker as w
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as d:
+   k=w.Worker({},w.Path(d))
+   body=dict(id=1,title='Test',original_title='Test',year='2010',provider='ivi')
+   with patch.object(k,'cinema_saved',return_value=None) as read,patch.object(k,'cinema_store'),patch.object(k,'cinema_lookup',return_value={}) as lookup,patch.object(w.time,'time',return_value=1000) as clock:
+    for provider in w.cinema_contract.PROVIDERS:
+     self.assertFalse(k.cinema(dict(body,provider=provider))['found'])
+    self.assertEqual((read.call_count,lookup.call_count),(1,1))
+    clock.return_value+=31
+    k.cinema(body)
+    self.assertEqual(lookup.call_count,2)
+    for ident in range(2,205):k.cinema(dict(body,id=ident))
+    self.assertEqual(len(k.cinema_recent),200)
+    self.assertFalse(k.cinema_films)
+
  def test_outage_is_not_repeated_for_every_cinema(self):
   import tempfile,threading,us_api_worker as w
   calls=[]

@@ -98,7 +98,7 @@ def subscriber_feed(response,now):
 class Worker:
     def __init__(self, config, directory):
         self.config=config;self.directory=Path(directory);self.directory.mkdir(parents=True,exist_ok=True)
-        self.youtube_lock=threading.Lock();self.ai_lock=threading.Lock();self.budget_lock=threading.Lock();self.cinema_slots=threading.Semaphore(3);self.cinema_films={};self.cinema_failed={};self.speech_lock=threading.Lock();self.speech_items={}
+        self.youtube_lock=threading.Lock();self.ai_lock=threading.Lock();self.budget_lock=threading.Lock();self.cinema_slots=threading.Semaphore(3);self.cinema_films={};self.cinema_recent={};self.speech_lock=threading.Lock();self.speech_items={}
         self.sub_lock=threading.Lock()
         self.sub_until=0
         self.sub_feed=None
@@ -280,27 +280,50 @@ class Worker:
         API stays per provider, so the installed launcher keeps working unchanged."""
         cinema_contract.validate(body)
         film=cinema_contract.film(body);key=str(film['id'])+':'+film['year']
-        with self.budget_lock:lock=self.cinema_films.setdefault(key,threading.Lock())
-        with lock:  # parallel requests for the same film wait for one lookup
-            now=time.time();saved=self.cinema_saved(film,now)
-            if saved:at,cards=saved
-            else:
-                # A failed lookup (OpenAI down, daily limit) is remembered for 2 min: the other
-                # 6 cinema requests of the same card must not repeat it one after another.
-                failed=self.cinema_failed.get(key)
-                if failed and 0<=now-failed[0]<120:raise ApiError(failed[1])
-                try:
-                    with self.cinema_slots:cards=self.cinema_lookup(film,now)
-                except ApiError as e:
-                    self.cinema_failed[key]=(now,e.code);raise
-                self.cinema_failed.pop(key,None);at=now
-                self.cinema_store(film,now,cards)
+        # Keep each lock until its last waiter exits, including failure paths.
         with self.budget_lock:
-            if len(self.cinema_films)>200:self.cinema_films.clear();self.cinema_failed.clear()
+            if key not in self.cinema_films:self.cinema_films[key]=[threading.Lock(),0]
+            slot=self.cinema_films[key]
+            slot[1]+=1
+        try:
+            with slot[0]:
+                at,cards=self.cinema_result(key,film)
+        finally:
+            with self.budget_lock:
+                slot[1]-=1
+                if not slot[1]:del self.cinema_films[key]
         card=cards.get(body['provider'])
         result={'found':False} if not card else {'found':True,'url':card['url'],'title':card['title'],'year':body['year'],'provider':body['provider'],
             'verified':card['verified'],'source':'official_movie_metadata' if card['verified'] else 'public_web','entitlement_checked':False}
         result['checked_at']=int(at);return result
+
+    def cinema_result(self,key,film):
+        # Coalesce the cards on one screen even when SQLite is unavailable.
+        now=time.time()
+        with self.budget_lock:
+            recent=self.cinema_recent.get(key)
+        if recent:
+            stamp,error,result=recent
+            if 0<=now-stamp<(120 if error else 30):
+                if error:raise ApiError(error)
+                return result
+        result=self.cinema_saved(film,now)
+        error=None
+        if result is None:
+            try:
+                with self.cinema_slots:cards=self.cinema_lookup(film,now)
+            except ApiError as exc:
+                error=exc.code
+            else:
+                self.cinema_store(film,now,cards)
+                result=(now,cards)
+        with self.budget_lock:
+            self.cinema_recent.pop(key,None)
+            self.cinema_recent[key]=(time.time(),error,result)
+            if len(self.cinema_recent)>200:
+                del self.cinema_recent[next(iter(self.cinema_recent))]
+        if error:raise ApiError(error)
+        return result
 
     def cinema_lookup(self, film, now):
         self.reserve_ai(now,min_interval=0,kind='cinema')

@@ -47,9 +47,12 @@ func newGateway(s *service) http.Handler {
 	return gatewayWithTransport(s, &http.Transport{ResponseHeaderTimeout: 50 * time.Second, DisableCompression: true})
 }
 func gatewayWithTransport(s *service, transport http.RoundTripper) http.Handler {
+	return gatewayMedia(s, transport, "/opt/proskurnin-api/dream-media")
+}
+func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Handler {
 	upstream := &url.URL{Scheme: "http", Host: "127.0.0.1:18788"}
 	proxy := &httputil.ReverseProxy{
-		Transport: transport,
+		Transport: &movieCache{backend: transport, clock: time.Now},
 		ErrorLog:  log.New(io.Discard, "", 0),
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(upstream)
@@ -88,6 +91,9 @@ func gatewayWithTransport(s *service, transport http.RoundTripper) http.Handler 
 			return
 		}
 		w.Header().Set("X-TV-Gateway", "go")
+		if strings.HasPrefix(r.URL.Path, "/tv-api/v1/dream/") && serveDream(w, r.URL.Path, root) {
+			return
+		}
 		proxy.ServeHTTP(w, r)
 	})
 }

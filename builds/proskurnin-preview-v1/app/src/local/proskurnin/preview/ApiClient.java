@@ -18,7 +18,8 @@ final class ApiClient {
   catch(Exception e){if(cancel==null||!cancel.isCanceled())ApiHealth.record(group,false,ApiHealth.code(e),System.currentTimeMillis(),System.currentTimeMillis()-started);throw e;}
  }
  private static JSONObject send(Context context,String endpoint,JSONObject body,android.os.CancellationSignal cancel)throws Exception{
-  if(!endpoint.equals("device/status")&&!endpoint.startsWith("youtube/channel?interval=")&&!endpoint.equals("ai/movies")&&!endpoint.equals("ai/cinema")&&!endpoint.equals("ai/chat")&&!endpoint.equals("ai/speech")&&!endpoint.startsWith("tmdb/")&&!endpoint.equals("dream/catalog"))throw new IOException("API");
+  boolean rates=body==null&&CurrencyConfig.rateEndpoint(endpoint);
+  if(!rates&&!endpoint.equals("device/status")&&!endpoint.startsWith("youtube/channel?interval=")&&!endpoint.equals("ai/movies")&&!endpoint.equals("ai/cinema")&&!endpoint.equals("ai/chat")&&!endpoint.equals("ai/speech")&&!endpoint.startsWith("tmdb/")&&!endpoint.equals("dream/catalog"))throw new IOException("API");
   JSONObject config=privateJson(context,"api-client.json");String base=config.getString("base_url");
   ApiEndpoint.validate(base);
   HttpURLConnection c=(HttpURLConnection)new URL(base+endpoint).openConnection();
@@ -28,7 +29,7 @@ final class ApiClient {
    });}
    if(endpoint.startsWith("youtube/channel?")&&context.getSharedPreferences("preview",0).getBoolean("sub_enabled",true))
     c.setRequestProperty("X-TV-Subscribers","1");
-   c.setConnectTimeout(5000);c.setReadTimeout(body==null?18000:45000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+config.getString("token"));
+   c.setConnectTimeout(rates?2000:5000);c.setReadTimeout(rates?5000:body==null?18000:45000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+config.getString("token"));
    if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}}
    int status=c.getResponseCode();InputStream source=status==200?c.getInputStream():c.getErrorStream();ByteArrayOutputStream b=new ByteArrayOutputStream();
    if(source!=null)try(InputStream in=source){byte[] bytes=new byte[4096];int n;while((n=in.read(bytes))!=-1){if(b.size()+n>(endpoint.equals("ai/speech")?1500000:262144))throw new IOException("LIMIT");b.write(bytes,0,n);}}
