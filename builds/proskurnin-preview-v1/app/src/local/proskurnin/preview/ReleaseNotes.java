@@ -13,6 +13,7 @@ import static local.proskurnin.preview.LauncherDialogs.dp;
 /** Short, offline summaries. Keep private installation and rollback details out of the APK. */
 final class ReleaseNotes {
     private static final String[][] RELEASES = {
+        {"1.64", "Для Sber подготовлена проверка Wi-Fi в режиме ожидания. Она выключена по умолчанию. На других моделях сон работает как прежде."},
         {"1.63", "После пробуждения видны этапы подключения Wi-Fi и оценка оставшегося времени. Запуск приложений остаётся доступным."},
         {"1.62", "В настройках можно включить память громкости динамиков для YouTube и кинотеатров. Для работы нужна служба Home."},
         {"1.61.2", "После сна виджеты повторно проверяют доступность интернета перед запросом."},

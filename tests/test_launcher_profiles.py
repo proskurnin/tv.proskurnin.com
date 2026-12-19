@@ -16,6 +16,16 @@ class PreviewManifestTest(unittest.TestCase):
         self.original = self.path.read_text()
         self.preview = ET.fromstring(profiles.preview_manifest(self.original))
 
+    def test_standby_lock_only_in_standard(self):
+        def permissions(root):
+            return {p.get(A+'name') for p in root.findall('uses-permission')}
+        standard = permissions(ET.fromstring(self.original))
+        universal = permissions(ET.fromstring(profiles.universal_manifest(self.original)))
+        self.assertIn('android.permission.WAKE_LOCK', standard)
+        self.assertNotIn('android.permission.WAKE_LOCK', universal)
+        self.assertNotIn('android.permission.WAKE_LOCK', permissions(self.preview))
+        self.assertIn('android.permission.MODIFY_AUDIO_SETTINGS', universal)
+
     def test_preview_cannot_be_home_or_background_service(self):
         self.assertEqual(self.preview.get('package'), 'local.proskurnin.xiaomipreview')
         app = self.preview.find('application')
