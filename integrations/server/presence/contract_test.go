@@ -25,6 +25,7 @@ for event in ('on','off','beat','unknown'):
 for key,(low,high) in status._INT.items():
     for value in (low-1,low,high,high+1,None,True):
         health(key,value)
+        if key in status._NET: check(dict(event="on",seq=1,health={key:value}))
 for key,limit in status._STR.items():
     for value in ('я'*limit,'я'*(limit+1),None):
         health(key,value)

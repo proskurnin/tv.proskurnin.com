@@ -79,3 +79,4 @@
 !/integrations/server/presence/data/proskurnin-data.service
 !/integrations/server/presence/proskurnin-relay.service
 !/integrations/server/presence/relay.conf
+!/integrations/server/presence/synthetic.conf

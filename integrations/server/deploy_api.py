@@ -158,7 +158,7 @@ WantedBy=multi-user.target
     except Exception:
         remote(RU,'cp -a '+backup+'/nginx.conf /etc/nginx/sites-available/ru01-placeholder.conf; nginx -t && systemctl reload nginx; systemctl stop proskurnin-api-relay')
         raise
-    private_json(ROOT/'private/api-client.json',{'base_url':'https://ru01.firstvds.proskurn.in/tv-api/v1/','token':device})
+    private_json(ROOT/'private/api-client.json',{'base_url':'https://moskva1147.proskurn.in/tv-api/v1/','token':device})
     # TMDB metadata/posters use approved RU with US fallback; provider key stays on servers.
     private_json(ROOT/'private/tmdb-client.json',{'route':'ru','fallback':'us'})
     report=ROOT.parent.parent/'reports/api-integration-v1';report.mkdir(exist_ok=True)

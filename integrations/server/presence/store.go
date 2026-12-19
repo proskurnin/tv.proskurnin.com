@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -36,12 +37,16 @@ func restore(path string, auth credentials, now int64) (map[string]object, error
 		return nil, invalidSnapshot
 	}
 	records := snapshot["devices"].(object)
-	if len(records) != len(auth)-1 {
+	expected := len(auth) - 1
+	if auth[syntheticID] != nil {
+		expected--
+	}
+	if len(records) != expected {
 		return nil, invalidSnapshot
 	}
 	devices := make(map[string]object)
 	for id, entry := range records {
-		if auth[id] == nil || id == "serverops-monitor" {
+		if auth[id] == nil || id == "serverops-monitor" || id == syntheticID {
 			return nil, invalidSnapshot
 		}
 		devices[id] = entry.(object)
@@ -135,6 +140,17 @@ func seed(path string, auth credentials, src io.Reader) error {
 func (s *service) backup(token string, report object) bool {
 	copy := maps.Clone(report)
 	delete(copy, "received")
+	// The standby Python service may still use the pre-1.63 schema.
+	// Keep all timing fields in the primary immutable snapshot.
+	if health, ok := report["health"].(object); ok {
+		legacy := maps.Clone(health)
+		for k := range legacy {
+			if strings.HasPrefix(k, "net_") {
+				delete(legacy, k)
+			}
+		}
+		copy["health"] = legacy
+	}
 	data, err := json.Marshal(copy)
 	if err != nil {
 		return false

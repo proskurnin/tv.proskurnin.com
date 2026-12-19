@@ -44,6 +44,8 @@ func TestDurable(t *testing.T) {
 	if seed(path, auth, strings.NewReader(data)) == nil {
 		t.Fatal("overwrote state")
 	}
+	probe := sha256.Sum256([]byte("synthetic"))
+	auth[syntheticID] = probe[:]
 	records, err := restore(path, auth, now)
 	if err != nil {
 		t.Fatal(err)
@@ -115,5 +117,42 @@ func TestProxy(t *testing.T) {
 	}
 	if invoke(h, "GET", "/tv-api/v1/youtube/channel?interval=300", "tv-a", "").Body.String() != "ok" {
 		t.Fatal("channel")
+	}
+}
+
+func TestBringupBackup(t *testing.T) {
+	report := parseReport([]byte(`{"event":"on","seq":4,"health":{"code":113,"net_ready_ms":12000,"net_search_ms":4000}}`))
+	if report == nil {
+		t.Fatal("new launch report rejected")
+	}
+	s := service{mirror: &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil || strings.Contains(string(raw), "net_") || !strings.Contains(string(raw), `"code":113`) {
+			t.Fatal("invalid standby copy")
+		}
+		return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
+	})}}
+	if !s.backup("test", report) || report["health"].(object)["net_ready_ms"] != json.Number("12000") {
+		t.Fatal("primary lost timing fields")
+	}
+}
+
+func TestBringupMonitor(t *testing.T) {
+	path := t.TempDir() + "/state.json"
+	auth := testCreds()
+	svc := &service{path: path, auth: auth, devices: make(map[string]object)}
+	for _, name := range []string{"tv-a", "tv-b"} {
+		res := invoke(svc, "POST", endpoint, name, `{"event":"on","seq":1,"health":{"net_ready_ms":12000,"net_wifi_start_ms":5000,"net_search_ms":4000,"net_connect_ms":1000,"net_ip_ms":1000,"net_validate_ms":1000}}`)
+		if res.Code != 200 {
+			t.Fatal(res.Code)
+		}
+	}
+	records, err := restore(path, auth, time.Now().Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	monitor := invoke(&service{auth: auth, devices: records}, "GET", endpoint, "serverops-monitor", "")
+	if monitor.Code != 200 || strings.Count(monitor.Body.String(), `"net_ready_ms":12000`) != 2 || strings.Count(monitor.Body.String(), `"net_validate_ms":1000`) != 2 {
+		t.Fatal("timings missing from monitor")
 	}
 }

@@ -11,7 +11,7 @@ import org.json.*;
 /** Explicit import into our own sandbox, only from an already authorized ADB shell. */
 public final class PreviewApiConfigProvider extends ContentProvider {
  static final String FILE="preview-api-bundle.json";
- static final String BASE="https://ru01.firstvds.proskurn.in/tv-api/v1/";
+ static final String BASE="https://moskva1147.proskurn.in/tv-api/v1/";
  public boolean onCreate(){return true;}
  static String token(JSONObject value,String key)throws Exception{
   Object raw=value.get(key);if(!(raw instanceof String)||!((String)raw).matches("[A-Za-z0-9_-]{32,128}"))throw new IllegalArgumentException();return (String)raw;

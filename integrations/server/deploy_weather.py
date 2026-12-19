@@ -41,7 +41,7 @@ def main():
             f.write(secrets.token_urlsafe(32))
     token = token_file.read_text().strip()
     assert len(token) >= 32
-    config = {'base_url': 'https://ru01.firstvds.proskurn.in/tv-api/v1/weather/',
+    config = {'base_url': 'https://moskva1147.proskurn.in/tv-api/v1/weather/',
               'token': token, 'providers': list(s.weather_providers),
               'routes': {p: s.api_routes[{'open_meteo':'OPEN_METEO','wttr':'WTTR'}[p]] for p in s.weather_providers},
               'fallback_routes': {p: s.api_fallback_routes[{'open_meteo':'OPEN_METEO','wttr':'WTTR'}[p]] for p in s.weather_providers}}

@@ -12,6 +12,27 @@ import (
 	"time"
 )
 
+// This identity is never a TV. Keep the same allowlist at both hops.
+const syntheticID = "tv-synthetic-monitor"
+const authCheck = apiPrefix + "ai/auth-check"
+const gatewayHealth = apiPrefix + "health"
+
+func syntheticRead(r *http.Request) bool {
+	if r.Method != "GET" || r.ContentLength != 0 || r.URL.EscapedPath() != r.URL.Path || len(r.Header.Values("X-TV-Subscribers")) != 0 {
+		return false
+	}
+	switch r.URL.Path {
+	case authCheck, gatewayHealth:
+		return r.URL.RawQuery == ""
+	case apiPrefix + "youtube/channel":
+		switch r.URL.RawQuery {
+		case "", "interval=300", "interval=600", "interval=900", "interval=1800", "interval=3600":
+			return true
+		}
+	}
+	return strings.HasPrefix(r.URL.Path, apiPrefix+"tmdb/") && gatewayRoute(r)
+}
+
 // The existing worker contracts remain the authority on request fields.
 // This edge accepts only named routes, not caller-supplied upstreams.
 var postLimits = map[string]int64{
@@ -87,11 +108,26 @@ func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Han
 			reject(401, "unauthorized")
 			return
 		}
-		if id == "serverops-monitor" {
+		if id == syntheticID {
+			if !syntheticRead(r) {
+				reject(403, "forbidden")
+				return
+			}
+			if r.URL.Path == gatewayHealth {
+				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(object{"ok": true, "service": "gateway"})
+				return
+			}
+			if !native {
+				reject(503, "relay_unavailable")
+				return
+			}
+		} else if id == "serverops-monitor" || r.URL.Path == authCheck || r.URL.Path == gatewayHealth {
 			reject(403, "forbidden")
 			return
 		}
-		if !gatewayRoute(r) {
+		if r.URL.Path != authCheck && !gatewayRoute(r) {
 			reject(400, "invalid_parameters")
 			return
 		}

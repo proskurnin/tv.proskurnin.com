@@ -5,6 +5,14 @@ from device_status import validate, Store, MAX_BODY  # noqa: E402
 
 
 class DeviceStatusTest(unittest.TestCase):
+    def test_net_bringup(self):
+        times = dict(net_ready_ms=12000, net_wifi_start_ms=5000, net_search_ms=4000,
+                     net_connect_ms=1000, net_ip_ms=1000, net_validate_ms=1000)
+        self.assertEqual(validate(dict(event='on', seq=3, health=times))['health'], times)
+        for event, value in [('beat', 1), ('off', 0), ('on', -1), ('on', None), ('on', False)]:
+            with self.assertRaises(ValueError):
+                validate(dict(event=event, seq=4, health={'net_ready_ms': value}))
+
     def test_valid_beat(self):
         r = validate({'event': 'beat', 'seq': 7, 'health': {
             'version': '1.52.0', 'code': 97, 'home_service': True, 'wifi_rssi': -55, 'mem_free_mb': 900,

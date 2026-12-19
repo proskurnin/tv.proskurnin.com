@@ -34,8 +34,9 @@ func load(path string) (credentials, error) {
 }
 func parseCredentials(data []byte) (credentials, error) {
 	var cfg struct {
-		Legacy  string            `json:"device_auth_sha256"`
-		Devices map[string]string `json:"device_auth_hashes"`
+		Synthetic string            `json:"synthetic_auth_sha256"`
+		Legacy    string            `json:"device_auth_sha256"`
+		Devices   map[string]string `json:"device_auth_hashes"`
 	}
 	invalid := errors.New("invalid presence configuration or permissions")
 	if json.Unmarshal(data, &cfg) != nil || len(cfg.Devices) > 32 {
@@ -56,8 +57,11 @@ func parseCredentials(data []byte) (credentials, error) {
 	if cfg.Legacy != "" && !add("tv-sdx43", cfg.Legacy) {
 		return nil, invalid
 	}
+	if cfg.Synthetic != "" && !add(syntheticID, cfg.Synthetic) {
+		return nil, invalid
+	}
 	for id, h := range cfg.Devices {
-		if !add(id, h) {
+		if id == syntheticID || !add(id, h) {
 			return nil, invalid
 		}
 	}
@@ -121,7 +125,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		reply(200, object{"now": now, "devices": devices})
 	case "POST":
-		if id == "serverops-monitor" {
+		if id == "serverops-monitor" || id == syntheticID {
 			reply(403, object{"error": "forbidden"})
 			return
 		}

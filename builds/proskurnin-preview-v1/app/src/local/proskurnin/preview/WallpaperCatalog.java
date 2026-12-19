@@ -98,6 +98,7 @@ final class WallpaperCatalog {
                 o.inSampleSize=8;
                 bitmap=BitmapFactory.decodeFile(new File(dir,"12.jpg").getPath(),o);
             }else{
+                NetBringup.awaitIo();
                 byte[] bytes=WallpaperPreview.fetch(series[index]);
                 o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);
                 if(o.outWidth<=0||o.outHeight<=0||o.outWidth>4096||o.outHeight>4096)throw new IOException();

@@ -116,7 +116,7 @@ final class BackgroundSettings {
     if(remove){
      WallpaperDownload.remove(root,series);
      if(selected(series))prefs.edit().putString("background_pack","classic").apply();
-    }else WallpaperDownload.install(root,series,limit(),text->progressText=text);
+    }else {NetBringup.awaitIo();WallpaperDownload.install(root,series,limit(),text->progressText=text);}
    }catch(IOException|RuntimeException e){
     problem=e.getLocalizedMessage();
     if(problem==null||problem.isEmpty())problem="Не удалось завершить операцию.";

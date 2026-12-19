@@ -11,16 +11,51 @@ public class MainActivity extends Activity {
  final int[] colors={0xff701beb,0xffff651a,0xffee1754,0xffde202b,0xff2f83cd,0xff4267af};
  Handler h=new Handler(); SharedPreferences prefs; Screen screen; Bitmap bg; AppArtwork[] icons=new AppArtwork[6]; boolean[] installed=new boolean[6]; int selected=0; volatile int generation=0; boolean top=false,drawer=false; volatile boolean active=false; boolean weatherBusy=false; int weatherGeneration=0; int topIndex=0,extraIndex=0; String network="Сеть",wifiSsid=""; int networkState=0,networkTransport=0,wifiLevel=-1; boolean vpnActive=false,vpnKnown=false; final VpnToggleState vpnToggle=new VpnToggleState(); boolean ratesBusy=false; long ratesAttempt=-1; ConnectivityManager.NetworkCallback networkCallback; ArrayList<Entry> extras=new ArrayList<>(),allApps=new ArrayList<>(); boolean loadingApps=false; String weather="Москва · погода загружается",period=""; long weatherAt=-1; long weatherInterval=300000; String clock="",date=""; boolean longPress=false, confirmDown=false;
  final java.util.concurrent.ExecutorService backgroundWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
- HomeEffects effects; boolean youtubeBusy=false; NetworkSpeedProbe speed; Bitmap previousBg;long backgroundFade;boolean timeReceiverRegistered,connectedForRefresh;
+ HomeEffects effects; boolean youtubeBusy=false; NetworkSpeedProbe speed; Bitmap previousBg;long backgroundFade;boolean timeReceiverRegistered;
  final BroadcastReceiver timeReceiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(active){weatherAt=-1;updateTime();loadBackground();fetchWeather();h.removeCallbacks(tick);h.post(tick);}}};
  boolean weatherCached=true;
  String cachedWeather(){String value=prefs.getString("weather_value","");if(value.isEmpty())return "Москва · погода недоступна";return value.replace(" · сохранённые данные","").replaceAll(" · сохранено .*","");}
  String weatherStamp(){return WeatherTimestamp.label(prefs.getLong("weather_observed_at",0),prefs.getLong("weather_received_at",prefs.getLong("weather_time",0)),weatherCached);}
  DeviceStats statsReader;DeviceStats.Snapshot stats=new DeviceStats.Snapshot();boolean statsBusy=false;
- long[] startupWorkAt;final boolean[] startupWorkDone=new boolean[4],startupWorkQueued=new boolean[4];
- boolean startupWorkDue(int slot){return startupWorkAt==null||SystemClock.elapsedRealtime()>=startupWorkAt[slot];}
- void queueStartupWork(int slot,Runnable work){if(startupWorkDone[slot]||startupWorkQueued[slot])return;startupWorkQueued[slot]=true;long wait=Math.max(0,startupWorkAt[slot]-SystemClock.elapsedRealtime());h.postDelayed(()->{startupWorkQueued[slot]=false;if(!active)return;long remain=startupWorkAt[slot]-SystemClock.elapsedRealtime();if(remain>0){queueStartupWork(slot,work);return;}startupWorkDone[slot]=true;work.run();},wait);}
- void scheduleStartupWork(){if(startupWorkAt==null){long now=SystemClock.elapsedRealtime();long[] delay=StartupLoadPlan.delays(now);startupWorkAt=new long[delay.length];for(int i=0;i<delay.length;i++)startupWorkAt[i]=now+delay[i];}queueStartupWork(0,()->refreshApps());queueStartupWork(1,()->fetchWeather());queueStartupWork(2,()->fetchRates());queueStartupWork(3,()->fetchYoutube());}
+ final StartupLoadPlan startup=new StartupLoadPlan();
+ final Handler widgets=new Handler(Looper.getMainLooper());
+ volatile CancellationSignal widgetSession;
+ CancellationSignal ratesSession;
+ final Runnable[] refreshSlots={null,()->refreshSlot(1),()->refreshSlot(2),()->refreshSlot(3)};
+ void refreshSlot(int slot){
+  if(!active||widgetSession==null)return;
+  if(!startup.due(slot,SystemClock.elapsedRealtime())){scheduleWidget(slot);return;}
+  CancellationSignal scheduled=widgetSession;
+  if(slot==1)fetchWeather();else if(slot==2)fetchRates();else fetchYoutube();
+  if(scheduled==widgetSession)widgets.postDelayed(refreshSlots[slot],60000);
+ }
+ // Network callbacks can arrive after a queued refresh, especially on wake.
+ boolean startupWorkDue(int slot){
+  return widgetSession!=null&&startup.confirmDue(slot,SystemClock.elapsedRealtime(),this::refreshNetwork);
+ }
+ final Runnable wakeNetworkCheck=()->{if(active&&widgetSession==null)refreshNetwork();};
+ void scheduleWidget(int slot){
+  widgets.removeCallbacks(refreshSlots[slot]);
+  widgets.postDelayed(refreshSlots[slot],startup.waitMs(slot,SystemClock.elapsedRealtime()));
+ }
+ void widgetNetwork(String validated){
+  if(!startup.change(validated,SystemClock.elapsedRealtime()))return;
+  widgets.removeCallbacksAndMessages(null);
+  CancellationSignal old=widgetSession;
+  widgetSession=null;
+  if(old!=null)old.cancel();
+  if(ratesSession!=null)ratesSession.cancel();
+  if(validated.isEmpty())return;
+  widgetSession=new CancellationSignal();
+  ratesSession=new CancellationSignal();
+  for(int i=1;i<=3;i++)scheduleWidget(i);
+ }
+ void widgetFinished(int slot,boolean success){
+  if(startup.finish(slot,success,SystemClock.elapsedRealtime()))scheduleWidget(slot);
+  if(active)screen.invalidate();
+ }
+ boolean artworkReady;
+ final Runnable showArtwork=()->{if(active){artworkReady=true;loadBackground();}};
  final java.util.concurrent.ExecutorService statsWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
  final Runnable statsTick=new Runnable(){public void run(){if(!active)return;if(!statsBusy){statsBusy=true;final DeviceStats reader=statsReader;statsWorker.execute(()->{final DeviceStats.Snapshot value=reader.read();h.post(()->{statsBusy=false;if(active&&reader==statsReader){stats=value;screen.invalidate();}});});}h.postDelayed(this,5000);}};
 
@@ -143,12 +178,15 @@ public class MainActivity extends Activity {
   }catch(Exception e){
    vpnKnown=false;network="Неизвестно";networkState=1;networkTransport=3;
   }
+  NetBringupPolicy bringup=NetBringup.view();
+  boolean graceOver=bringup!=null&&!bringup.done&&!bringup.waiting(SystemClock.elapsedRealtime());
+  widgetNetwork(active&&(networkState==2||networkState==1&&graceOver)?connection:"");
   refreshWifiSignal();
   if(networkState==1)network+=" · интернет не подтверждён";
   if(speed!=null){speed.networkChanged(connection);updateSpeedFocus();}
  }
  void updateSpeedFocus(){
-  if(speed!=null)speed.focus(active&&top&&!drawer&&hasWindowFocus()&&quickAction(topIndex)==1&&networkTransport!=0);
+  if(speed!=null)speed.focus(active&&top&&!drawer&&hasWindowFocus()&&quickAction(topIndex)==1&&networkState==2);
  }
  @Override public void onWindowFocusChanged(boolean focused){
   super.onWindowFocusChanged(focused);if(effects!=null)effects.focus();
@@ -163,19 +201,30 @@ public class MainActivity extends Activity {
  void dreamMenu(){new LauncherDialogs.Builder(this).setTitle("Заставка").setItems(new String[]{UniversalProfile.enabled(this)?"Предпросмотр в настройках Android":"Запустить выбранную заставку","Выбрать заставку и таймер","Кэш видео · 5 роликов / 300 МБ"},(d,n)->{if(n==0)startChosenDream();else if(n==1)dreamSettings();else startActivity(new Intent(this,DreamCacheActivity.class));}).setNegativeButton("Закрыть",null).show();}
  void sources(){if(PreviewProfile.enabled(this)||UniversalProfile.enabled(this)){PreviewProfile.sources(this);return;}Intent i=new Intent("com.android.tv.action.VIEW_INPUTS").setPackage("com.mediatek.wwtv.tvcenter");if(i.resolveActivity(getPackageManager())==null)i.setPackage(null);openIntent(i);}
  void weatherSettings(){final boolean enabled=prefs.getBoolean("weather_server",true);new LauncherDialogs.Builder(this).setTitle("Погода · Москва").setItems(new String[]{"Обновить сейчас","Сервер погоды: "+(enabled?"вкл":"выкл"),"Источники и обновление"},(d,n)->{if(n==0){weatherAt=-1;fetchWeather();}else if(n==1){prefs.edit().putBoolean("weather_server",!enabled).apply();weatherGeneration++;weatherAt=-1;if(!weatherBusy)fetchWeather();}else new LauncherDialogs.Builder(this).setTitle("Источники погоды").setMessage("Open-Meteo → wttr.in\nОбновление каждые 30 минут. При сбое показываются сохранённые данные с пометкой.\n\nСервер помогает получить данные, если источник недоступен напрямую. При выключении остаются только прямые запросы.\n\nopen-meteo.com · wttr.in").setPositiveButton("Закрыть",null).show();}).setNegativeButton("Закрыть",null).show();}
- void toggleVpn(){if(vpnToggle.pending)return;refreshNetwork();if(!vpnKnown){Toast.makeText(this,"Не удалось определить состояние VPN",Toast.LENGTH_LONG).show();return;}vpnToggle.begin(vpnActive,SystemClock.elapsedRealtime());String action=vpnToggle.target?"connect_without_ui":"disconnect_without_ui";Intent i=null;for(String pkg:new String[]{"com.happproxy","su.happ.proxyutility"}){Intent candidate=new Intent(Intent.ACTION_VIEW,Uri.parse("happ://"+action)).setPackage(pkg);if(candidate.resolveActivity(getPackageManager())!=null){i=candidate;break;}}try{if(i==null)throw new ActivityNotFoundException();startActivity(i);h.removeCallbacks(vpnCheck);h.postDelayed(vpnCheck,500);}catch(Exception e){vpnToggle.cancel();Toast.makeText(this,"Команда VPN недоступна в установленном Happ",Toast.LENGTH_LONG).show();}screen.invalidate();}
+ boolean showConnecting(){
+  NetBringupPolicy plan=NetBringup.view();
+  if(plan==null||plan.done||!plan.eligible)return false;
+  String label=plan.label(SystemClock.elapsedRealtime());
+  Toast.makeText(this,label.isEmpty()?"Сеть подключается…":label,Toast.LENGTH_SHORT).show();
+  return true;
+ }
+ void toggleVpn(){if(showConnecting())return;if(vpnToggle.pending)return;refreshNetwork();if(!vpnKnown){Toast.makeText(this,"Не удалось определить состояние VPN",Toast.LENGTH_LONG).show();return;}vpnToggle.begin(vpnActive,SystemClock.elapsedRealtime());String action=vpnToggle.target?"connect_without_ui":"disconnect_without_ui";Intent i=null;for(String pkg:new String[]{"com.happproxy","su.happ.proxyutility"}){Intent candidate=new Intent(Intent.ACTION_VIEW,Uri.parse("happ://"+action)).setPackage(pkg);if(candidate.resolveActivity(getPackageManager())!=null){i=candidate;break;}}try{if(i==null)throw new ActivityNotFoundException();startActivity(i);h.removeCallbacks(vpnCheck);h.postDelayed(vpnCheck,500);}catch(Exception e){vpnToggle.cancel();Toast.makeText(this,"Команда VPN недоступна в установленном Happ",Toast.LENGTH_LONG).show();}screen.invalidate();}
  final Runnable vpnCheck=new Runnable(){public void run(){if(!active)return;refreshNetwork();int result=vpnToggle.poll(vpnActive,vpnKnown,SystemClock.elapsedRealtime());screen.invalidate();if(result<0)Toast.makeText(MainActivity.this,"VPN не подтвердил переключение",Toast.LENGTH_LONG).show();else if(vpnToggle.pending)h.postDelayed(this,500);}};
  int quickCount(){return (prefs.getBoolean("vpn_button",true)?5:4)+(prefs.getBoolean("ai_enabled",true)?1:0);}
  int quickAction(int slot){boolean ai=prefs.getBoolean("ai_enabled",true);if(ai&&slot==0)return 5;int index=slot-(ai?1:0);return prefs.getBoolean("vpn_button",true)?new int[]{0,1,4,6,2}[index]:new int[]{0,1,6,2}[index];}
  String youtubeUpdated(){try{JSONObject data=new JSONObject(prefs.getString("youtube_data",""));return "\n\nПоследний замер: "+new SimpleDateFormat("dd.MM HH:mm",new Locale("ru")).format(new Date(data.getLong("fetched_at")*1000))+(prefs.getBoolean("youtube_error",false)?" · обновление пока недоступно":"");}catch(Exception e){return "\n\nЗамеров пока нет";}}
  void youtubeSettings(){int minutes=prefs.getInt("youtube_minutes",5);new LauncherDialogs.Builder(this).setTitle("YouTube · @ProskurninLife").setItems(new String[]{"Счётчик: "+(prefs.getBoolean("youtube_enabled",true)?"вкл":"выкл"),"Интервал: "+minutes+" мин","О счётчике","Новый подписчик"},(d,n)->{if(n==3){effects.subscriberSettings();return;}if(n==0){prefs.edit().putBoolean("youtube_enabled",!prefs.getBoolean("youtube_enabled",true)).apply();effects.counterChanged();fetchYoutube();screen.invalidate();}else if(n==1){final int[] choices={5,10,15,30,60};new LauncherDialogs.Builder(this).setTitle("Обновлять не чаще чем раз в…").setItems(new String[]{"5 минут","10 минут","15 минут","30 минут","60 минут"},(dd,k)->{prefs.edit().putInt("youtube_minutes",choices[k]).apply();fetchYoutube();}).setNegativeButton("Отмена",null).show();}else new LauncherDialogs.Builder(this).setTitle("Публичный счётчик").setMessage("YouTube округляет публичное число подписчиков. Динамика — разница с последним сохранённым замером за вчера (UTC), а не история из API. Если замера нет, динамика скрыта.  Обновление зависит от YouTube. При отсутствии сети показываем последнее значение до суток. Время последнего обновления показано ниже. Недельный прирост отключён.\n\nДля отзыва ключа: Google Cloud → APIs & Services → Credentials. Для отключения достаточно выключить счётчик здесь."+youtubeUpdated()).setPositiveButton("Закрыть",null).show();}).setNegativeButton("Закрыть",null).show();}
- void fetchYoutube(){if(!active||!startupWorkDue(3)||youtubeBusy||!prefs.getBoolean("youtube_enabled",true))return;int minutes=prefs.getInt("youtube_minutes",5);long interval=Math.max(300000L,minutes*60000L),now=System.currentTimeMillis(),last=prefs.getLong("youtube_attempt",0);if(now>=last&&now-last<interval)return;youtubeBusy=true;prefs.edit().putLong("youtube_attempt",now).apply();new Thread(()->{try{JSONObject result=ApiClient.request(this,"youtube/channel?interval="+(interval/1000),null);JSONObject feed=result.optJSONObject("subscribers");
+ void fetchYoutube(){if(!active||!startupWorkDue(3)||youtubeBusy||!prefs.getBoolean("youtube_enabled",true))return;int minutes=prefs.getInt("youtube_minutes",5);long interval=Math.max(300000L,minutes*60000L),now=System.currentTimeMillis(),last=prefs.getLong("youtube_attempt",0);if(!startup.retrying(3)&&now>=last&&now-last<interval)return;youtubeBusy=true;CancellationSignal session=widgetSession;prefs.edit().putLong("youtube_attempt",now).apply();new Thread(()->{boolean ok=false;try{JSONObject result=ApiClient.request(this,"youtube/channel?interval="+(interval/1000),null,session);session.throwIfCanceled();ok=!result.optBoolean("stale");JSONObject feed=result.optJSONObject("subscribers");
   result.remove("subscribers");
-  if(feed!=null&&!result.optBoolean("stale"))h.post(()->effects.accept(feed));
-  prefs.edit().putString("youtube_data",result.toString()).putBoolean("youtube_error",result.optBoolean("stale",false)).apply();android.util.Log.i("ProskurninAPI","YouTube counter updated via RU -> US");}catch(Exception ignored){prefs.edit().putBoolean("youtube_error",true).apply();}finally{h.post(()->{youtubeBusy=false;if(active)screen.invalidate();});}},"youtube-counter").start();}
- void quick(){int action=quickAction(topIndex);if(action==6){showTaskSwitcher(true, false, System.currentTimeMillis());return;}if(UniversalProfile.enabled(this)&&action==2){UniversalProfile.settings(this);return;}if(PreviewProfile.enabled(this)&&action==2){PreviewProfile.settings(this);return;}if(action==0)sources();else if(action==1)WifiAccess.open(this);else if(action==3)profile();else if(action==4)toggleVpn();else if(action==5)startActivity(new Intent(this,MovieActivity.class));else new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Настройки")).setItems(new String[]{"Настройки телевизора","Оформление экрана","Погода и поставщики","Кнопка VPN: "+(prefs.getBoolean("vpn_button",true)?"вкл":"выкл"),"Приложения главного экрана","Счётчик YouTube","AI-подбор: "+(prefs.getBoolean("ai_enabled",true)?"вкл":"выкл"),"Кнопка помощника: "+(prefs.getBoolean("voice_key_enabled",true)?"вкл":"выкл"),"Диалог с AI","Заставка","Пульт с телефона","Кнопки приложений на пульте","Меню питания Proskurnin: "+(prefs.getBoolean("power_menu",false)?"вкл":"выкл")},(d,n)->{if(n==0)openIntent(new Intent("android.settings.SETTINGS"));else if(n==1)settings();else if(n==2)weatherSettings();else if(n==3){prefs.edit().putBoolean("vpn_button",!prefs.getBoolean("vpn_button",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}else if(n==4)chooseFavoriteSlot();else if(n==5)youtubeSettings();else if(n==7){prefs.edit().putBoolean("voice_key_enabled",!prefs.getBoolean("voice_key_enabled",true)).apply();}else if(n==8)startActivity(new Intent(this,AssistantActivity.class));else if(n==9)dreamMenu();else if(n==12){if(prefs.getBoolean("power_menu",false)){prefs.edit().putBoolean("power_menu",false).apply();}else new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{if(ready)prefs.edit().putBoolean("power_menu",true).apply();Toast.makeText(this,ready?"Меню питания включено":"Помощник питания не установлен или недоступен",1).show();});}).start();}else if(n==11)startActivity(new Intent(this,AppKeySettingsActivity.class));else if(n==10)openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));else{prefs.edit().putBoolean("ai_enabled",!prefs.getBoolean("ai_enabled",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}}).setNegativeButton("Закрыть",null).show();}
+  if(feed!=null&&!result.optBoolean("stale"))h.post(()->{if(session==widgetSession)effects.accept(feed);});
+  prefs.edit().putString("youtube_data",result.toString()).putBoolean("youtube_error",result.optBoolean("stale",false)).apply();android.util.Log.i("ProskurninAPI","YouTube counter updated via RU -> US");}catch(Exception ignored){if(!session.isCanceled())prefs.edit().putBoolean("youtube_error",true).apply();}finally{final boolean success=ok;h.post(()->{youtubeBusy=false;widgetFinished(3,success);});}},"youtube-counter").start();}
+ void quick(){int action=quickAction(topIndex);if(action==6){showTaskSwitcher(true, false, System.currentTimeMillis());return;}if(UniversalProfile.enabled(this)&&action==2){UniversalProfile.settings(this);return;}if(PreviewProfile.enabled(this)&&action==2){PreviewProfile.settings(this);return;}if(action==0)sources();else if(action==1){
+  NetBringupPolicy status=NetBringup.view();
+  if(status!=null&&status.expired(SystemClock.elapsedRealtime()))openIntent(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+  else WifiAccess.open(this);
+ }else if(action==3)profile();else if(action==4)toggleVpn();else if(action==5)startActivity(new Intent(this,MovieActivity.class));else new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Настройки")).setItems(new String[]{"Настройки телевизора","Оформление экрана","Погода и поставщики","Кнопка VPN: "+(prefs.getBoolean("vpn_button",true)?"вкл":"выкл"),"Приложения главного экрана","Счётчик YouTube","AI-подбор: "+(prefs.getBoolean("ai_enabled",true)?"вкл":"выкл"),"Кнопка помощника: "+(prefs.getBoolean("voice_key_enabled",true)?"вкл":"выкл"),"Диалог с AI","Заставка","Пульт с телефона","Кнопки приложений на пульте","Меню питания Proskurnin: "+(prefs.getBoolean("power_menu",false)?"вкл":"выкл"),"Громкость приложений"},(d,n)->{if(n==13)AppVolume.menu(this);else if(n==0)openIntent(new Intent("android.settings.SETTINGS"));else if(n==1)settings();else if(n==2)weatherSettings();else if(n==3){prefs.edit().putBoolean("vpn_button",!prefs.getBoolean("vpn_button",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}else if(n==4)chooseFavoriteSlot();else if(n==5)youtubeSettings();else if(n==7){prefs.edit().putBoolean("voice_key_enabled",!prefs.getBoolean("voice_key_enabled",true)).apply();}else if(n==8)startActivity(new Intent(this,AssistantActivity.class));else if(n==9)dreamMenu();else if(n==12){if(prefs.getBoolean("power_menu",false)){prefs.edit().putBoolean("power_menu",false).apply();}else new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{if(ready)prefs.edit().putBoolean("power_menu",true).apply();Toast.makeText(this,ready?"Меню питания включено":"Помощник питания не установлен или недоступен",1).show();});}).start();}else if(n==11)startActivity(new Intent(this,AppKeySettingsActivity.class));else if(n==10)openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));else{prefs.edit().putBoolean("ai_enabled",!prefs.getBoolean("ai_enabled",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}}).setNegativeButton("Закрыть",null).show();}
 
- final Runnable tick=new Runnable(){public void run(){if(!active)return; updateTime(); refreshNetwork();  loadBackground(); fetchWeather();fetchRates();fetchYoutube();screen.invalidate();h.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
+ final Runnable tick=new Runnable(){public void run(){if(!active)return; updateTime(); refreshNetwork();  loadBackground();screen.invalidate();h.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
  static boolean homeResumed;
  private boolean homeStarted;
  private TaskSwitcher switcher;
@@ -258,11 +307,13 @@ public class MainActivity extends Activity {
    h.post(statsTick);
    loadFavorites();
    watchNetwork();
+   h.postDelayed(wakeNetworkCheck,17000);
+   h.postDelayed(wakeNetworkCheck,NetBringupPolicy.WAIT+250);
    registerReceiver(wifiSignalReceiver,new IntentFilter(android.net.wifi.WifiManager.RSSI_CHANGED_ACTION));
    wifiReceiverRegistered=true;
    if(vpnToggle.pending)h.post(vpnCheck);
-   scheduleStartupWork();
-   if(startupWorkDone[0])refreshApps();
+   refreshApps();
+   h.postDelayed(showArtwork,400);
    h.post(tick);
   }else{
    if(backgroundMenu!=null)backgroundMenu.stopTransfer();
@@ -274,7 +325,10 @@ public class MainActivity extends Activity {
    if(wifiReceiverRegistered){unregisterReceiver(wifiSignalReceiver);wifiReceiverRegistered=false;}
    updateSpeedFocus();
    h.removeCallbacks(statsTick);
+   h.removeCallbacks(wakeNetworkCheck);
    unwatchNetwork();
+   widgetNetwork("");
+   h.removeCallbacks(showArtwork);artworkReady=false;
    h.removeCallbacks(vpnCheck);
    generation++;
    h.removeCallbacks(tick);
@@ -294,12 +348,20 @@ public class MainActivity extends Activity {
  }
  final BroadcastReceiver phoneKeys=new BroadcastReceiver(){public void onReceive(Context c,Intent i){if(!active||!getWindow().getDecorView().hasWindowFocus())return;String command=i.getStringExtra("command");int key="UP".equals(command)?19:"DOWN".equals(command)?20:"LEFT".equals(command)?21:"RIGHT".equals(command)?22:"OK".equals(command)?23:"BACK".equals(command)?4:0;if(key==0)return;dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,key));dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,key));setResultCode(android.app.Activity.RESULT_OK);}};
  protected void onDestroy(){h.removeCallbacks(releaseArtwork);effects.close();h.removeCallbacks(statsTick);appsWorker.shutdownNow();statsWorker.shutdownNow();backgroundWorker.shutdownNow();super.onDestroy();}
- void watchNetwork(){if(networkCallback!=null)return;networkCallback=new ConnectivityManager.NetworkCallback(){void changed(){h.post(()->{if(active){refreshNetwork();if(networkTransport>0&&!connectedForRefresh){connectedForRefresh=true;weatherAt=-1;fetchWeather();}else if(networkTransport==0)connectedForRefresh=false;screen.invalidate();}});}public void onAvailable(Network n){changed();}public void onLost(Network n){changed();}public void onCapabilitiesChanged(Network n,NetworkCapabilities cap){changed();}};try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(networkCallback);}catch(Exception e){networkCallback=null;}}
+ void watchNetwork(){if(networkCallback!=null)return;networkCallback=new ConnectivityManager.NetworkCallback(){void changed(){h.post(()->{if(active){refreshNetwork();screen.invalidate();}});}public void onAvailable(Network n){changed();}public void onLost(Network n){changed();}public void onCapabilitiesChanged(Network n,NetworkCapabilities cap){changed();}};try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(networkCallback);}catch(Exception e){networkCallback=null;}}
  void unwatchNetwork(){if(networkCallback!=null){try{((ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback);}catch(Exception ignored){}networkCallback=null;}}
- void fetchRates(){long now=SystemClock.elapsedRealtime();if(!active||!startupWorkDue(2)||!prefs.getBoolean("currency_enabled",true)||ratesBusy||!ClockEstimate.due(now,ratesAttempt,300000))return;ratesAttempt=now;ratesBusy=true;new Thread(()->{try{CurrencyWidget.fetch(this);}finally{h.post(()->{ratesBusy=false;if(active)screen.invalidate();});}},"rates").start();}
+ void fetchRates(){long now=SystemClock.elapsedRealtime();if(!active||!startupWorkDue(2)||!prefs.getBoolean("currency_enabled",true)||ratesBusy||!startup.retrying(2)&&!ClockEstimate.due(now,ratesAttempt,300000))return;ratesAttempt=now;ratesBusy=true;
+  CancellationSignal session=ratesSession;
+  new Thread(()->{
+   boolean ok=false;
+   try{ok=CurrencyWidget.fetch(this,session);}finally{
+    final boolean success=ok;
+    h.post(()->{ratesBusy=false;widgetFinished(2,success);});
+   }
+  },"rates").start();}
  void updateTime(){Date now=new Date(System.currentTimeMillis());SimpleDateFormat f=new SimpleDateFormat(prefs.getBoolean("clock24",true)?"HH:mm":"h:mm a",new Locale("ru"));clock=f.format(now);date=new SimpleDateFormat("EEEE, d MMMM",new Locale("ru")).format(now);}
  void loadBackground(){
-  if(!active)return;
+  if(!active||!artworkReady)return;
   if(!prefs.getBoolean("background",true)||!prefs.getBoolean("design",true)){generation++;bg=null;previousBg=null;period="";return;}
   if(!prefs.getBoolean("background_fade",true))previousBg=null;
   String phase=BackgroundConfig.period(Calendar.getInstance().get(Calendar.HOUR_OF_DAY),prefs.getString("background_mode","auto"),BackgroundSettings.hours(prefs));
@@ -330,7 +392,7 @@ public class MainActivity extends Activity {
  }
  BackgroundSettings backgroundMenu;
  void backgroundSettings(){if(backgroundMenu==null)backgroundMenu=new BackgroundSettings(this,prefs,()->{period="";loadBackground();screen.invalidate();});backgroundMenu.show();}
- void fetchWeather(){if(!active||!startupWorkDue(1)||weatherBusy||!ClockEstimate.due(SystemClock.elapsedRealtime(),weatherAt,weatherInterval))return;weatherBusy=true;weatherAt=SystemClock.elapsedRealtime();final int token=weatherGeneration;new Thread(()->{WeatherClient.Result result=null;try{result=WeatherClient.fetch(new File(getFilesDir(),(PreviewProfile.enabled(this)||UniversalProfile.enabled(this))?PreviewApiConfigProvider.FILE:"weather-routing.json"),prefs.getBoolean("weather_server",true),()->active);}catch(Exception ignored){}final WeatherClient.Result ready=result;h.post(()->{weatherBusy=false;if(token!=weatherGeneration){weatherAt=-1;if(active)fetchWeather();return;}if(ready!=null){weatherCached=ready.stale;prefs.edit().putString("weather_value",ready.text).putInt("weather_kind",ready.kind).putBoolean("weather_night",ready.night).putString("weather_wind",String.valueOf(ready.wind)).putLong("weather_time",System.currentTimeMillis()).putLong("weather_observed_at",ready.observedAt).putLong("weather_received_at",ready.receivedAt).apply();weather=ready.text;weatherInterval=1800000;android.util.Log.i("ProskurninWeather","Updated via "+ready.source);}else{weatherCached=true;weatherInterval=300000;weather=cachedWeather();if(!active)weatherAt=-1;}if(active)screen.invalidate();});},"weather").start();}
+ void fetchWeather(){if(!active||!startupWorkDue(1)||weatherBusy||!startup.retrying(1)&&!ClockEstimate.due(SystemClock.elapsedRealtime(),weatherAt,weatherInterval))return;weatherBusy=true;weatherAt=SystemClock.elapsedRealtime();final int token=weatherGeneration;CancellationSignal session=widgetSession;new Thread(()->{WeatherClient.Result result=null;try{result=WeatherClient.fetch(new File(getFilesDir(),(PreviewProfile.enabled(this)||UniversalProfile.enabled(this))?PreviewApiConfigProvider.FILE:"weather-routing.json"),prefs.getBoolean("weather_server",true),()->active&&!session.isCanceled());}catch(Exception ignored){}final WeatherClient.Result ready=result;h.post(()->{weatherBusy=false;if(token!=weatherGeneration){weatherAt=-1;if(active)fetchWeather();return;}if(ready!=null){weatherCached=ready.stale;prefs.edit().putString("weather_value",ready.text).putInt("weather_kind",ready.kind).putBoolean("weather_night",ready.night).putString("weather_wind",String.valueOf(ready.wind)).putLong("weather_time",System.currentTimeMillis()).putLong("weather_observed_at",ready.observedAt).putLong("weather_received_at",ready.receivedAt).apply();weather=ready.text;weatherInterval=1800000;android.util.Log.i("ProskurninWeather","Updated via "+ready.source);}else{weatherCached=true;weatherInterval=300000;weather=cachedWeather();if(!active)weatherAt=-1;}widgetFinished(1,ready!=null&&!ready.stale);});},"weather").start();}
  boolean available(int i){return installed[i];}
  void launch(){String pkg=focusedPackage();if(pkg==null)return;if(OTHER.equals(pkg)){openOther();return;}launchPackage(pkg);}
  void launchPackage(String pkg){Intent i=getPackageManager().getLeanbackLaunchIntentForPackage(pkg);if(i==null)i=getPackageManager().getLaunchIntentForPackage(pkg);if(i==null){Toast.makeText(this,"Приложение ещё не установлено",Toast.LENGTH_SHORT).show();return;}try{startActivity(i);TaskSwitcher.record(prefs,pkg);}catch(Exception e){Toast.makeText(this,"Не удалось открыть приложение",Toast.LENGTH_SHORT).show();}}
@@ -400,6 +462,7 @@ public class MainActivity extends Activity {
  }
  public boolean onKeyLongPress(int code,KeyEvent e){if(code==23||code==66){longPress=true;confirmDown=false;if(moving)return true;if(!top||drawer)appMenu(focusedPackage());else if(quickAction(topIndex)==1){
    refreshNetwork();
+   if(showConnecting())return true;
    if(networkTransport==0||!vpnKnown)Toast.makeText(this,"Сеть недоступна",Toast.LENGTH_SHORT).show();
    else speed.force();
   }else if(quickAction(topIndex)==5)startActivity(new Intent(this,AssistantActivity.class));else settings();return true;}return super.onKeyLongPress(code,e);}
@@ -446,9 +509,31 @@ public class MainActivity extends Activity {
   String label=TextUtils.ellipsize(name,new android.text.TextPaint(p),267,TextUtils.TruncateAt.END).toString();
   text(c,label,x+width/2,y+height+43,27,focus?Color.WHITE:0xffb8c3d4,medium);p.setTextAlign(Paint.Align.LEFT);
  }
- void drawQuickIcon(Canvas c,int i,float x,float y){c.save();c.translate(x,y);p.setStrokeWidth(3.5f);p.setStrokeCap(Paint.Cap.ROUND);if(i==0){c.drawRoundRect(new RectF(-24,-19,24,19),5,5,p);c.drawLine(-32,0,7,0,p);c.drawLine(0,-8,8,0,p);c.drawLine(0,8,8,0,p);c.drawLine(-9,27,9,27,p);c.drawLine(0,20,0,27,p);}else if(i==1){if(networkTransport==2){int signalColor=p.getColor();for(int arc=4;arc>=1;arc--){float radius=arc*8;p.setColor(WifiSignal.lit(wifiLevel,arc)?signalColor:0xff506072);c.drawArc(new RectF(-radius,13-radius,radius,13+radius),222,96,false,p);}p.setColor(wifiLevel>=0?signalColor:0xff506072);p.setStyle(Paint.Style.FILL);c.drawCircle(0,18,3.5f,p);p.setStyle(Paint.Style.STROKE);p.setColor(signalColor);}else if(networkTransport==1){c.drawRoundRect(new RectF(-19,-24,19,9),4,4,p);for(int k=-10;k<=10;k+=10)c.drawLine(k,-18,k,-10,p);c.drawLine(0,10,0,25,p);c.drawLine(-23,25,23,25,p);c.drawCircle(-23,25,3,p);c.drawCircle(23,25,3,p);}else{c.drawCircle(0,0,24,p);c.drawOval(new RectF(-11,-24,11,24),p);c.drawLine(-24,0,24,0,p);}}else if(i==6){c.drawRoundRect(new RectF(-24,-18,8,12),4,4,p);c.drawRoundRect(new RectF(-7,-8,25,22),4,4,p);}else if(i==2){Path gear=new Path();for(int k=0;k<64;k++){double a=k*Math.PI/32;float radius=(k%8>=2&&k%8<=5)?27:20;float gx=(float)Math.cos(a)*radius,gy=(float)Math.sin(a)*radius;if(k==0)gear.moveTo(gx,gy);else gear.lineTo(gx,gy);}gear.close();c.drawPath(gear,p);c.drawCircle(0,0,8,p);}else if(i==4){p.setColor(vpnToggle.pending?0xffffce83:vpnActive?0xff9cdeb5:!vpnKnown?0xffffce83:Color.WHITE);Path shield=new Path();shield.moveTo(0,-27);shield.lineTo(23,-17);shield.lineTo(21,10);shield.quadTo(16,23,0,30);shield.quadTo(-16,23,-21,10);shield.lineTo(-23,-17);shield.close();c.drawPath(shield,p);if(vpnToggle.pending){c.drawCircle(0,0,10,p);c.drawLine(0,-7,0,0,p);c.drawLine(0,0,6,4,p);}else if(!vpnKnown){c.drawLine(0,-10,0,4,p);c.drawCircle(0,13,1,p);}else if(vpnActive){c.drawLine(-10,0,-2,9,p);c.drawLine(-2,9,12,-9,p);}else{c.drawLine(-8,-8,8,8,p);c.drawLine(-8,8,8,-8,p);}}else if(i==5){Path star=new Path();star.moveTo(0,-27);star.lineTo(8,-8);star.lineTo(27,0);star.lineTo(8,8);star.lineTo(0,27);star.lineTo(-8,8);star.lineTo(-27,0);star.lineTo(-8,-8);star.close();c.drawPath(star,p);}else{c.drawCircle(0,0,28,p);c.drawCircle(0,-9,8,p);c.drawArc(new RectF(-17,4,17,32),190,160,false,p);}if(i==1&&networkState!=2){p.setColor(networkState==0?0xffff8992:0xffffce83);if(networkState==0){c.drawLine(-28,30,28,-30,p);}else{c.drawLine(28,-16,28,6,p);c.drawCircle(28,16,1,p);}}p.setStrokeCap(Paint.Cap.BUTT);c.restore();}
+ void drawQuickIcon(Canvas c,int i,float x,float y){c.save();c.translate(x,y);p.setStrokeWidth(3.5f);p.setStrokeCap(Paint.Cap.ROUND);if(i==0){c.drawRoundRect(new RectF(-24,-19,24,19),5,5,p);c.drawLine(-32,0,7,0,p);c.drawLine(0,-8,8,0,p);c.drawLine(0,8,8,0,p);c.drawLine(-9,27,9,27,p);c.drawLine(0,20,0,27,p);}else if(i==1){if(networkTransport==2){int signalColor=p.getColor();for(int arc=4;arc>=1;arc--){float radius=arc*8;p.setColor(WifiSignal.lit(wifiLevel,arc)?signalColor:0xff506072);c.drawArc(new RectF(-radius,13-radius,radius,13+radius),222,96,false,p);}p.setColor(wifiLevel>=0?signalColor:0xff506072);p.setStyle(Paint.Style.FILL);c.drawCircle(0,18,3.5f,p);p.setStyle(Paint.Style.STROKE);p.setColor(signalColor);}else if(networkTransport==1){c.drawRoundRect(new RectF(-19,-24,19,9),4,4,p);for(int k=-10;k<=10;k+=10)c.drawLine(k,-18,k,-10,p);c.drawLine(0,10,0,25,p);c.drawLine(-23,25,23,25,p);c.drawCircle(-23,25,3,p);c.drawCircle(23,25,3,p);}else{c.drawCircle(0,0,24,p);c.drawOval(new RectF(-11,-24,11,24),p);c.drawLine(-24,0,24,0,p);}}else if(i==6){c.drawRoundRect(new RectF(-24,-18,8,12),4,4,p);c.drawRoundRect(new RectF(-7,-8,25,22),4,4,p);}else if(i==2){Path gear=new Path();for(int k=0;k<64;k++){double a=k*Math.PI/32;float radius=(k%8>=2&&k%8<=5)?27:20;float gx=(float)Math.cos(a)*radius,gy=(float)Math.sin(a)*radius;if(k==0)gear.moveTo(gx,gy);else gear.lineTo(gx,gy);}gear.close();c.drawPath(gear,p);c.drawCircle(0,0,8,p);}else if(i==4){p.setColor(vpnToggle.pending?0xffffce83:vpnActive?0xff9cdeb5:!vpnKnown?0xffffce83:Color.WHITE);Path shield=new Path();shield.moveTo(0,-27);shield.lineTo(23,-17);shield.lineTo(21,10);shield.quadTo(16,23,0,30);shield.quadTo(-16,23,-21,10);shield.lineTo(-23,-17);shield.close();c.drawPath(shield,p);if(vpnToggle.pending){c.drawCircle(0,0,10,p);c.drawLine(0,-7,0,0,p);c.drawLine(0,0,6,4,p);}else if(!vpnKnown){c.drawLine(0,-10,0,4,p);c.drawCircle(0,13,1,p);}else if(vpnActive){c.drawLine(-10,0,-2,9,p);c.drawLine(-2,9,12,-9,p);}else{c.drawLine(-8,-8,8,8,p);c.drawLine(-8,8,8,-8,p);}}else if(i==5){Path star=new Path();star.moveTo(0,-27);star.lineTo(8,-8);star.lineTo(27,0);star.lineTo(8,8);star.lineTo(0,27);star.lineTo(-8,8);star.lineTo(-27,0);star.lineTo(-8,-8);star.close();c.drawPath(star,p);}else{c.drawCircle(0,0,28,p);c.drawCircle(0,-9,8,p);c.drawArc(new RectF(-17,4,17,32),190,160,false,p);}if(i==1&&networkState!=2&&(NetBringup.view()==null||!NetBringup.view().eligible)){p.setColor(networkState==0?0xffff8992:0xffffce83);if(networkState==0){c.drawLine(-28,30,28,-30,p);}else{c.drawLine(28,-16,28,6,p);c.drawCircle(28,16,1,p);}}p.setStrokeCap(Paint.Cap.BUTT);c.restore();}
  void rates(Canvas c){CurrencyWidget.draw(MainActivity.this,c);}
  void drawStats(Canvas c){text(c,stats.cpu,1650,81,18,stats.cpuPercent>=90?0xffffce83:0xffb8c3d4,light);text(c,stats.ram,1650,111,18,stats.ramPercent>=90?0xffffce83:0xffb8c3d4,light);text(c,stats.disk,1650,141,16,stats.diskPercent>=90?0xffffce83:0xffb8c3d4,light);}
+ void drawBringup(Canvas c){
+  NetBringupPolicy status=NetBringup.view();
+  if(status==null||status.done||!active)return;
+  long now=SystemClock.elapsedRealtime();
+  if(now-status.start<NetBringupPolicy.TIMEOUT)
+   postInvalidateDelayed(Math.min(NetBringupPolicy.TIMEOUT-(now-status.start),
+     now-status.start<300?300-(now-status.start):status.eligible?200:1000));
+  if(!status.visible(now))return;
+  boolean failed=status.expired(now);
+  p.setStyle(Paint.Style.FILL);
+  p.setTextAlign(Paint.Align.LEFT);
+  p.setColor(0xb3212d42);
+  c.drawRoundRect(new RectF(80,134,628,198),18,18,p);
+  text(c,status.label(now),100,failed?175:168,26,Color.WHITE,medium);
+  if(failed)text(c,"Настройки Wi-Fi",422,175,21,0xffbce4ff,medium);
+  else{
+   p.setColor(0x55ffffff);
+   c.drawRoundRect(new RectF(100,181,608,187),3,3,p);
+   p.setColor(0xff90dcff);
+   c.drawRoundRect(new RectF(100,181,100+508*status.progress(now),187),3,3,p);
+  }
+ }
  void drawYoutube(Canvas c){
   if(!prefs.getBoolean("youtube_enabled",true))return;
   String label="@ProskurninLife · подписчики —",trend="";boolean cached=false;int trendColor=0xffa8b5c8;
@@ -471,12 +556,15 @@ public class MainActivity extends Activity {
  protected void onDraw(Canvas c){super.onDraw(c);c.save();c.scale(getWidth()/1920f,getHeight()/1080f);boolean fancy=prefs.getBoolean("design",true);updateShine(fancy);c.drawColor(0xff10141d);if(bg!=null&&fancy){float fade=Math.min(1f,(SystemClock.elapsedRealtime()-backgroundFade)/1200f);p.setAlpha(255);if(previousBg!=null)drawBackground(c,previousBg);p.setAlpha(previousBg==null?255:Math.round(255*fade));drawBackground(c,bg);p.setAlpha(255);c.drawColor(Color.argb(Math.round(255*BackgroundConfig.dim(prefs.getInt("background_dim",69))/100f),16,20,29));if(previousBg!=null&&fade<1&&active)postInvalidateDelayed(34);else previousBg=null;}
  if(drawer){text(c,inOther?"Прочее":"Все приложения",112,105,48,Color.WHITE,medium);text(c,inOther?"← Все приложения":"↑ Основной экран",1470,102,28,0xffbec8d9,light);int row=extraIndex/6;int first=Math.max(0,row-2)*6;for(int i=first;i<Math.min(extras.size(),first+18);i++){Entry entry=extras.get(i);card(c,entry.name,entry.icon,112+(i%6)*285,190+((i-first)/6)*270,i==extraIndex,fancy);}if(extras.isEmpty())text(c,loadingApps?"Загрузка приложений…":"Папка пуста",112,300,36,0xffbec8d9,light);text(c,moving?"Перемещение: стрелки · OK — сохранить · Back — отмена":"Удерживайте OK — переместить или убрать в «Прочее»",112,1030,23,0xffbec8d9,light);text(c,(extras.isEmpty()?"0":(extraIndex+1)+"")+" / "+extras.size(),1690,1030,24,0xffbec8d9,light);
  }else{String[] quickNames={"Источники","Сеть · "+network+(networkTransport==2&&!wifiSsid.isEmpty()?" · "+wifiSsid:"")+(networkTransport==2?wifiLevel>=0?" · сигнал "+wifiLevel+"/4":" · сигнал неизвестен":"")+(speed==null?"":speed.label()),"Настройки","Google · профиль",vpnToggle.pending?(vpnToggle.target?"VPN · подключение…":"VPN · отключение…"):!vpnKnown?"VPN · состояние неизвестно":vpnActive?"VPN включён · нажмите для отключения":"VPN выключен · нажмите для подключения","AI · подобрать фильм","Диспетчер задач"};for(int i=0;i<quickCount();i++){float x=1632-quickCount()*112+i*112;boolean focused=top&&topIndex==i;r.set(x,55,x+96,151);p.setStyle(Paint.Style.FILL);p.setColor(PANEL_BACKGROUND);c.drawRoundRect(r,28,28,p);p.setColor(focused?0xffc3dcff:0xffe1e6ef);p.setStrokeWidth(focused?3:2);p.setStyle(Paint.Style.STROKE);if(focused)c.drawRoundRect(r,28,28,p);drawQuickIcon(c,quickAction(i),x+48,103);p.setStyle(Paint.Style.FILL);}if(top){p.setTextAlign(Paint.Align.RIGHT);String hint=quickNames[quickAction(topIndex)];
+  NetBringupPolicy status=NetBringup.view();
+  if(status!=null&&status.eligible&&!status.done&&(quickAction(topIndex)==1||quickAction(topIndex)==4))
+   hint=quickAction(topIndex)==1?"Настройки Wi-Fi":"";
   p.setTextSize(27);p.setTypeface(medium);
   int size=quickAction(topIndex)==1?Math.min(27,(int)(1500f*27/Math.max(1,p.measureText(hint)))):27;
   text(c,hint,1616,196,size,Color.WHITE,medium);p.setTextAlign(Paint.Align.LEFT);}
 
  text(c,clock,64,410,280,Color.WHITE,light);text(c,date,84,470,32,0xffced6e0,light);String[] w=weather.split("\n");for(int k=0;k<w.length;k++){if(k==1){int kind=prefs.getInt("weather_kind",WeatherState.legacy(w[k]));text(c,w[k],134,606,27,0xffe1e6ef,light);WeatherIcon.inline(c,kind,prefs.getBoolean("weather_night",false),84,606,38,0xffe1e6ef,p,w[k]);try{double wind=Double.parseDouble(prefs.getString("weather_wind","NaN"));if(wind>=10){float wx=146+p.measureText(w[k]);String windText=String.format(new Locale("ru"),"%.0f м/с",wind);text(c,windText,wx+46,606,23,0xffe1e6ef,light);WeatherIcon.inline(c,WeatherState.WIND,false,wx,606,36,0xffe1e6ef,p,windText);}}catch(Exception ignored){}}else text(c,k==2?w[k]+" · "+weatherStamp():w[k],84,566+k*40,k==0?36:CAPTION_SIZE,k==0?0xffe1e6ef:0x80e1e6ef,light);}
- drawYoutube(c);drawStats(c);rates(c);for(int i=0;i<pkgs.length;i++)card(c,names[i],icons[i],AppArrangement.homeLeft(pkgs.length)+i*285,716,i==selected&&!top,fancy);if(pkgs.length==0)text(c,"↓ Выберите приложения в нижнем списке",580,825,32,0xffbec8d9,light);text(c,moving?"Перемещение: ← → · OK — сохранить · Back — отмена":"↓ Все приложения   ·   Долгий ОК — Вспомогательное меню",480,1030,23,0xffbec8d9,light);}
+ drawYoutube(c);drawBringup(c);drawStats(c);rates(c);for(int i=0;i<pkgs.length;i++)card(c,names[i],icons[i],AppArrangement.homeLeft(pkgs.length)+i*285,716,i==selected&&!top,fancy);if(pkgs.length==0)text(c,"↓ Выберите приложения в нижнем списке",580,825,32,0xffbec8d9,light);text(c,moving?"Перемещение: ← → · OK — сохранить · Back — отмена":"↓ Все приложения   ·   Долгий ОК — Вспомогательное меню",480,1030,23,0xffbec8d9,light);}
  c.restore();}
  }
 }

@@ -1,6 +1,7 @@
 package local.proskurnin.preview;
 import android.content.Context;import java.io.*;import java.net.*;import org.json.*;
 final class ApiClient {
+ static final class LegacyStatusException extends IOException {}
  static JSONObject privateJson(Context context,String name)throws Exception{
   if((PreviewProfile.enabled(context)||UniversalProfile.enabled(context))&&"api-client.json".equals(name))return privateJson(context,PreviewApiConfigProvider.FILE).getJSONObject("api");
   File file=new File(context.getFilesDir(),name);if(file.length()>16384)throw new IOException("CONFIG");
@@ -10,12 +11,15 @@ final class ApiClient {
  static JSONObject request(Context context,String endpoint,JSONObject body)throws Exception{return request(context,endpoint,body,null);}
  static JSONObject request(Context context,String endpoint,JSONObject body,android.os.CancellationSignal cancel)throws Exception{
   // 16.12.2026: remember the last result per API group for the presence report (TvPresence); the report itself is not counted.
-  String group=ApiHealth.group(endpoint);long started=System.currentTimeMillis();
+  if(!"device/status".equals(endpoint))NetBringup.await(()->cancel==null||!cancel.isCanceled());
+  String group=ApiHealth.group(endpoint);
+  boolean reportable=group!=null&&NetBringup.healthy();
+  long started=System.currentTimeMillis();
   try{JSONObject result=send(context,endpoint,body,cancel);
    // A cached answer served because the provider failed (stale=true, as MainActivity shows it) is not healthy.
    boolean stale=result.optBoolean("stale",false);
-   ApiHealth.record(group,!stale,stale?ApiHealth.staleCode(result.optString("error","")):"",System.currentTimeMillis(),System.currentTimeMillis()-started);return result;}
-  catch(Exception e){if(cancel==null||!cancel.isCanceled())ApiHealth.record(group,false,ApiHealth.code(e),System.currentTimeMillis(),System.currentTimeMillis()-started);throw e;}
+   if(!stale||reportable&&NetBringup.healthy())ApiHealth.record(group,!stale,stale?ApiHealth.staleCode(result.optString("error","")):"",System.currentTimeMillis(),System.currentTimeMillis()-started);return result;}
+  catch(Exception e){if(reportable&&(cancel==null||!cancel.isCanceled())&&NetBringup.healthy())ApiHealth.record(group,false,ApiHealth.code(e),System.currentTimeMillis(),System.currentTimeMillis()-started);throw e;}
  }
  private static JSONObject send(Context context,String endpoint,JSONObject body,android.os.CancellationSignal cancel)throws Exception{
   boolean rates=body==null&&CurrencyConfig.rateEndpoint(endpoint);
@@ -29,11 +33,12 @@ final class ApiClient {
    });}
    if(endpoint.startsWith("youtube/channel?")&&context.getSharedPreferences("preview",0).getBoolean("sub_enabled",true))
     c.setRequestProperty("X-TV-Subscribers","1");
-   c.setConnectTimeout(rates?2000:5000);c.setReadTimeout(rates?5000:body==null?18000:45000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+config.getString("token"));
+   c.setConnectTimeout(rates?2000:5000);c.setReadTimeout(rates||"device/status".equals(endpoint)?5000:body==null?18000:45000);c.setInstanceFollowRedirects(false);c.setRequestProperty("Authorization","Bearer "+config.getString("token"));
    if(body!=null){c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes("UTF-8"));}}
    int status=c.getResponseCode();InputStream source=status==200?c.getInputStream():c.getErrorStream();ByteArrayOutputStream b=new ByteArrayOutputStream();
    if(source!=null)try(InputStream in=source){byte[] bytes=new byte[4096];int n;while((n=in.read(bytes))!=-1){if(b.size()+n>(endpoint.equals("ai/speech")?1500000:262144))throw new IOException("LIMIT");b.write(bytes,0,n);}}
    JSONObject result=b.size()>0?new JSONObject(b.toString("UTF-8")):new JSONObject();
+   if(status==400&&"device/status".equals(endpoint)&&"invalid_parameters".equals(result.optString("error")))throw new LegacyStatusException();
    if(status!=200)throw new IOException(status==401?"AUTH":status==429?"RATE":safeError(result.optString("error","NETWORK")));
    return result;
   }finally{if(cancel!=null)cancel.setOnCancelListener(null);c.disconnect();}
