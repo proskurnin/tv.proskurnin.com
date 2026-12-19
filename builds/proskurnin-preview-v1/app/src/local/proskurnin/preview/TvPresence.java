@@ -2,6 +2,7 @@ package local.proskurnin.preview;
 import android.app.ActivityManager;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.net.*;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.*;
@@ -21,10 +22,28 @@ final class TvPresence {
  final Context app;
  final Handler handler=new Handler(Looper.getMainLooper());
  final ExecutorService net=Executors.newSingleThreadExecutor();
- long screenOnAt=SystemClock.elapsedRealtime();
- long lastSessionS;
- boolean on;
- final Runnable beat=new Runnable(){public void run(){if(!on)return;send("beat",0);handler.postDelayed(this,BEAT_MS);}};
+ volatile long screenOnAt=SystemClock.elapsedRealtime();
+ volatile long lastSessionS;
+ volatile boolean on;
+ final TvPresencePolicy.Wake wake=new TvPresencePolicy.Wake();
+ final Runnable checkOn=this::tryOn;
+ boolean validated;
+ final NetBringup bringup;
+ boolean connected(){return bringup.sample(null);}
+ void tryOn(){
+  handler.removeCallbacks(checkOn);
+  if(!on||!wake.pending||wake.sending)return;
+  validated=connected();
+  if(wake.begin(validated))send("on",wake.session);
+  else handler.postDelayed(checkOn,5000);
+ }
+ void networkChanged(){
+  if(!on)return;
+  boolean ready=connected();
+  if(ready&&!validated)tryOn();
+  validated=ready;
+ }
+ final Runnable beat=new Runnable(){public void run(){if(!on)return;if(!wake.pending)send("beat",0);handler.postDelayed(this,BEAT_MS);}};
  final BroadcastReceiver screen=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
   if(Intent.ACTION_SCREEN_ON.equals(i.getAction()))screenOn();else if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))screenOff();}};
 
@@ -34,19 +53,43 @@ final class TvPresence {
  }
  private TvPresence(Context c){
   app=c;
+  bringup=new NetBringup(app);
   IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_ON);f.addAction(Intent.ACTION_SCREEN_OFF);app.registerReceiver(screen,f);
+  try{
+   app.getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback(){
+    public void onCapabilitiesChanged(Network n,NetworkCapabilities caps){networkChanged();}
+    public void onLost(Network n){networkChanged();}
+   },handler);
+  }catch(RuntimeException ignored){} // checkOn also polls until validation.
   PowerManager pm=(PowerManager)app.getSystemService(Context.POWER_SERVICE);
   if(pm==null||pm.isInteractive())screenOn();
  }
- void screenOn(){if(on)return;on=true;screenOnAt=SystemClock.elapsedRealtime();handler.removeCallbacks(beat);send("on",0);handler.postDelayed(beat,BEAT_MS);}
- void screenOff(){if(!on)return;lastSessionS=(SystemClock.elapsedRealtime()-screenOnAt)/1000;on=false;handler.removeCallbacks(beat);send("off",0);}
- void send(final String event,final int attempt){
+ void screenOn(){if(on)return;on=true;screenOnAt=SystemClock.elapsedRealtime();handler.removeCallbacks(beat);wake.reset(true);bringup.begin(screenOnAt);tryOn();handler.postDelayed(beat,BEAT_MS);}
+ void screenOff(){if(!on)return;lastSessionS=(SystemClock.elapsedRealtime()-screenOnAt)/1000;on=false;wake.reset(false);bringup.stop();handler.removeCallbacks(checkOn);handler.removeCallbacks(beat);send("off",0);}
+ void send(final String event,final int token){
+  final long[] times="on".equals(event)?bringup.report():null;
   net.execute(()->{
    boolean ok=false;
-   try{ApiClient.request(app,"device/status",payload(event));ok=true;android.util.Log.i("ProskurninPresence",event+" sent");}
+   try{
+    JSONObject body=payload(event);
+    JSONObject health=body.getJSONObject("health");
+    NetBringup.attach(health,times);
+    try{ApiClient.request(app,"device/status",body);}
+    catch(ApiClient.LegacyStatusException old){
+     if(times==null)throw old;
+     health.remove("net_ready_ms");
+     for(String key:NetBringupPolicy.FIELDS)health.remove(key);
+     ApiClient.request(app,"device/status",body);
+    }
+    ok=true;android.util.Log.i("ProskurninPresence",event+" sent");}
    catch(Exception e){android.util.Log.w("ProskurninPresence",event+" not sent: "+e.getClass().getSimpleName());}
-   // Right after wake-up Wi-Fi may still be connecting: retry «on» a few times, the 5-minute beat covers the rest.
-   if(!ok&&TvPresencePolicy.retry(event,attempt))handler.postDelayed(()->{if(on)send(event,attempt+1);},TvPresencePolicy.RETRY_MS);
+   if("on".equals(event)){
+    final boolean delivered=ok;
+    handler.post(()->{
+     long delay=wake.complete(token,delivered);
+     if(delay>=0)handler.postDelayed(checkOn,delay);
+    });
+   }
   });
  }
  JSONObject payload(String event)throws JSONException{

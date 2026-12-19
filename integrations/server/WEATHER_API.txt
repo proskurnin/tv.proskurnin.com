@@ -1,7 +1,7 @@
 Погодный API, установлен на ТВ с лаунчером 1.14
 
 Работает сейчас:
-Open-Meteo: ТВ -> HTTPS ru01.firstvds.proskurn.in -> API Open-Meteo.
+Open-Meteo: ТВ -> HTTPS moskva1147.proskurn.in -> API Open-Meteo.
 wttr.in: ТВ -> API wttr.in; при ошибке -> тот же HTTPS сервер -> API wttr.in.
 Это только API погоды. VPN, Home, системные сервисы и трафик приложений не менялись.
 

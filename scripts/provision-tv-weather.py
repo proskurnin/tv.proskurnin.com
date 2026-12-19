@@ -21,7 +21,7 @@ def main():
     if source.is_symlink() or source.stat().st_mode & 0o077:
         raise ValueError('Weather config must be a private regular file')
     config = json.loads(source.read_text())
-    if len(config['token']) < 32 or config['base_url'] != 'https://ru01.firstvds.proskurn.in/tv-api/v1/weather/':
+    if len(config['token']) < 32 or config['base_url'] != 'https://moskva1147.proskurn.in/tv-api/v1/weather/':
         raise ValueError('Invalid weather configuration')
     initially_root = 'uid=0(' in adb('shell', 'id')
     try:

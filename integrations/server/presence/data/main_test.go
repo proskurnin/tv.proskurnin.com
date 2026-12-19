@@ -22,7 +22,7 @@ func digest(v string) string                                          { return f
 func TestCacheAndAuth(t *testing.T) {
 	now := time.Unix(1800000000, 0)
 	var calls atomic.Int32
-	s := server{dir: t.TempDir(), cfg: config{TTL: 60, Legacy: digest("wx"), API: digest("Bearer tv"), Devices: map[string]string{"serverops-monitor": digest("Bearer ops")}}, clock: func() time.Time { return now }}
+	s := server{dir: t.TempDir(), cfg: config{TTL: 60, Synthetic: digest("Bearer synthetic"), Legacy: digest("wx"), API: digest("Bearer tv"), Devices: map[string]string{"serverops-monitor": digest("Bearer ops")}}, clock: func() time.Time { return now }}
 	s.client = &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
 		if r.URL.String() != meteo || r.Header.Get("Authorization") != "" {
 			t.Error("invalid upstream")
@@ -47,6 +47,8 @@ func TestCacheAndAuth(t *testing.T) {
 	get(wx, "tv", 401)
 	get(rates, "wx", 401)
 	get(rates, "ops", 401)
+	get(rates, "synthetic", 403)
+	get(wx, "ops", 401)
 	get(wx+"?a=1", "wx", 404)
 	get(rates+"?url=x", "tv", 400)
 	var wg sync.WaitGroup
@@ -55,6 +57,7 @@ func TestCacheAndAuth(t *testing.T) {
 		go func() { defer wg.Done(); get(wx, "wx", 200) }()
 	}
 	wg.Wait()
+	get(wx, "synthetic", 200)
 	if calls.Load() != 1 {
 		t.Fatal(calls.Load())
 	}

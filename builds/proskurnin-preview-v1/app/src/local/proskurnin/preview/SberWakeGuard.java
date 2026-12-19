@@ -5,7 +5,7 @@ import android.content.pm.ResolveInfo;
 import android.os.*;
 import android.view.KeyEvent;
 
-/** Sber-only adapter, hosted by the already enabled service; no polling or extra permissions. */
+/** Sber-only adapter, hosted by the already enabled service; no polling; standby locks require opt-in. */
 final class SberWakeGuard {
  final Context context;
  final SberWakePolicy policy=new SberWakePolicy();

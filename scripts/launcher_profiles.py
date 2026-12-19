@@ -9,6 +9,9 @@ PREVIEW_PACKAGE = 'local.proskurnin.xiaomipreview'
 def universal_manifest(source):
     """Same application identity, opt-in platform services, no boot takeover."""
     root = ET.fromstring(source)
+    for permission in root.findall('uses-permission'):
+        if permission.get(ANDROID + 'name') == 'android.permission.WAKE_LOCK':
+            root.remove(permission)
     app = root.find('application')
     for child in list(app):
         if child.get(ANDROID + 'name') in {'.BootHomeReceiver', '.PowerMenuActivity'}:

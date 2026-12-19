@@ -13,6 +13,8 @@ MAX_BODY = 4096
 _STR = {'version': 24, 'profile': 16, 'remote_version': 24, 'model': 40}
 _INT = {'code': (0, 10 ** 6), 'uptime_s': (0, 10 ** 8), 'screen_on_s': (0, 10 ** 8),
         'wifi_rssi': (-127, 0), 'mem_free_mb': (0, 10 ** 6), 'storage_free_mb': (0, 10 ** 7)}
+_NET = ('net_ready_ms', 'net_wifi_start_ms', 'net_search_ms', 'net_connect_ms', 'net_ip_ms', 'net_validate_ms')
+_INT.update({key: (0, 10**9) for key in _NET})
 _BOOL = ('home_service', 'voice_service', 'dream_ours')
 
 
@@ -38,6 +40,8 @@ def validate(payload):
                 raise ValueError(k)
             out['health'][k] = v
         elif k in _INT:
+            if k in _NET and (event != "on" or v is None):
+                raise ValueError(k)
             if v is None:
                 continue
             out['health'][k] = _int(v, *_INT[k])

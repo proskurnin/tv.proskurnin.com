@@ -13,7 +13,9 @@
 ## Эксперимент
 `SberStandbyNet` (через `SberWakeGuard`, служба VoiceKeyService): на SCREEN_OFF — `PARTIAL_WAKE_LOCK` (не дольше 18 ч) и `WifiLock FULL_HIGH_PERF`, на SCREEN_ON — освобождение. Только для оборудования, которое распознаёт `SberWakePolicy.supported`.
 
-Выключатель: `settings put global proskurnin_standby_keep_wifi 0` (1 или нет ключа — включено). Значение читается при каждом выключении экрана.
+В Standard 1.64 эксперимент по умолчанию выключен. Только на проверенном Sber для испытания задать `settings put global proskurnin_standby_keep_wifi 1` до сна. Отсутствующий ключ и любое значение кроме 1 оставляют штатный сон. Для прекращения испытания задать `settings put global proskurnin_standby_keep_wifi 0`. Служба следит за изменением ключа, пока удерживает блокировки. При завершении службы, включении экрана или истечении лимита снимаются обе блокировки. Выключенный вручную Wi-Fi служба не включает.
+
+Этап 0 ожидает физической проверки. Необходимо отдельно проверить, доставляется ли ELAPSED_REALTIME_WAKEUP из STR при штатном сне. Для этого теста не требуется команда выключения телевизора.
 
 ## Как проверить после установки
 1. Сон 3+ минуты. В `dmesg` не должно быть `PM: Suspending system` и `rtw_suspend_normal`. В logcat — `ProskurninStandbyNet: screen off -> hold`.

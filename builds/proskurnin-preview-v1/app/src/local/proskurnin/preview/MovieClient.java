@@ -149,6 +149,7 @@ final class MovieClient {
   if(!path.matches("/[A-Za-z0-9_-]+\\.jpg"))return null;
   signal.throwIfCanceled();File dir=new File(context.getCacheDir(),"movie-posters");dir.mkdirs();File file=new File(dir,path.substring(1));
   if(file.isFile()&&file.length()<=1048576){Bitmap saved=decodePoster(file,null,signal);if(saved!=null){file.setLastModified(System.currentTimeMillis());return saved;}file.delete();}
+  NetBringup.await(()->!signal.isCanceled());
   HttpURLConnection c=(HttpURLConnection)new URL(ApiEndpoint.validate(ApiClient.privateJson(context,"api-client.json").getString("base_url"))+"tmdb/poster"+path).openConnection();
   signal.setOnCancelListener(()->c.disconnect());
   try{signal.throwIfCanceled();c.setRequestProperty("Authorization","Bearer "+ApiClient.privateJson(context,"api-client.json").getString("token"));c.setConnectTimeout(4000);c.setReadTimeout(16000);c.setInstanceFollowRedirects(false);if(c.getResponseCode()!=200)return null;

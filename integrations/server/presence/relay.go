@@ -30,7 +30,7 @@ func relayRoute(path string) bool {
 		return false
 	}
 	name := strings.TrimPrefix(path, apiPrefix)
-	return name == "youtube/channel" || strings.HasPrefix(name, "tmdb/") || postLimits[name] > 0
+	return path == authCheck || name == "youtube/channel" || strings.HasPrefix(name, "tmdb/") || postLimits[name] > 0
 }
 func runRelay(path string) {
 	// systemd grants the service read access via an ACL in a private mount.
@@ -106,7 +106,11 @@ func (s *providerRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(401, "unauthorized")
 		return
 	}
-	if id == "serverops-monitor" {
+	if id == syntheticID && syntheticRead(r) && r.URL.Path == authCheck {
+		_ = json.NewEncoder(w).Encode(object{"ok": true, "generation": false})
+		return
+	}
+	if id == "serverops-monitor" || r.URL.Path == authCheck || (id == syntheticID && (!syntheticRead(r) || r.URL.Path == gatewayHealth)) {
 		fail(403, "forbidden")
 		return
 	}

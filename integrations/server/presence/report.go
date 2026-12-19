@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -10,6 +11,8 @@ type object = map[string]any
 
 var textLimits = map[string]int{"version": 24, "profile": 16, "remote_version": 24, "model": 40}
 var bounds = map[string][2]int64{
+	"net_ready_ms": {0, 1e9}, "net_wifi_start_ms": {0, 1e9}, "net_search_ms": {0, 1e9},
+	"net_connect_ms": {0, 1e9}, "net_ip_ms": {0, 1e9}, "net_validate_ms": {0, 1e9},
 	"code": {0, 1e6}, "uptime_s": {0, 1e8}, "screen_on_s": {0, 1e8},
 	"wifi_rssi": {-127, 0}, "mem_free_mb": {0, 1e6}, "storage_free_mb": {0, 1e7},
 }
@@ -90,6 +93,9 @@ func parseReport(body []byte) object {
 				return nil
 			}
 		} else if b, ok := bounds[k]; ok {
+			if strings.HasPrefix(k, "net_") && (report["event"] != "on" || v == nil) {
+				return nil
+			}
 			if v == nil {
 				delete(health, k)
 			} else if !integer(v, b[0], b[1]) {

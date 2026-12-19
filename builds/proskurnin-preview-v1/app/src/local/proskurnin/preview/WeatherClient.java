@@ -28,10 +28,12 @@ final class WeatherClient {
  }
  /** 16.12.2026: last weather result (server or direct providers) for the presence report. */
  static Result recorded(List<Source> sources,Alive alive)throws Exception{
+  NetBringup.await(alive::get);
+  boolean reportable=NetBringup.healthy();
   long started=System.currentTimeMillis();
   try{Result r=first(sources,alive);ApiHealth.record("weather",true,"",System.currentTimeMillis(),System.currentTimeMillis()-started);return r;}
   catch(InterruptedException e){throw e;}
-  catch(Exception e){ApiHealth.record("weather",false,ApiHealth.code(e),System.currentTimeMillis(),System.currentTimeMillis()-started);throw e;}
+  catch(Exception e){if(reportable&&NetBringup.healthy())ApiHealth.record("weather",false,ApiHealth.code(e),System.currentTimeMillis(),System.currentTimeMillis()-started);throw e;}
  }
  static Result routed(String provider,String route,JSONObject config)throws Exception{
   Result result;

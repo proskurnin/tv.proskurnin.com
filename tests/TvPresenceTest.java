@@ -15,6 +15,16 @@ public class TvPresenceTest {
                 || TvPresencePolicy.retry("off", 0) || TvPresencePolicy.retry("beat", 0))
             throw new AssertionError("retry policy");
         if (TvPresencePolicy.BEAT_MS != 300000L) throw new AssertionError("beat interval");
+        TvPresencePolicy.Wake wake=new TvPresencePolicy.Wake();
+        wake.reset(true);
+        int old=wake.session;
+        if(wake.begin(false)||!wake.begin(true)||wake.begin(true))throw new AssertionError("validation");
+        if(wake.complete(old,false)!=3000||!wake.begin(true))throw new AssertionError("retry");
+        wake.reset(false);
+        if(wake.begin(true))throw new AssertionError("sleep");
+        wake.reset(true);
+        if(!wake.begin(true)||wake.complete(old,true)!=-1||!wake.sending)throw new AssertionError("obsolete");
+        if(wake.complete(wake.session,true)!=-1||wake.begin(true))throw new AssertionError("duplicate on");
         String[][] groups = {{"youtube/channel?interval=60", "youtube"}, {"ai/cinema", "cinema"}, {"ai/speech", "speech"},
                 {"ai/chat", "ai"}, {"ai/movies", "ai"}, {"tmdb/search/movie", "tmdb"}, {"dream/catalog", "dream"}};
         for (String[] g : groups) if (!g[1].equals(ApiHealth.group(g[0]))) throw new AssertionError(g[0]);

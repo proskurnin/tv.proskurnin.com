@@ -6,7 +6,7 @@ Happ/VPN, SmartTube/YouTube, Google Play, системный Google-аккаун
 не маршрутизируются этими настройками. Сетевые настройки ТВ не менялись.
 
 МАРШРУТЫ
-OpenAI и YouTube Data API: ТВ -> HTTPS ru01.firstvds.proskurn.in
+OpenAI и YouTube Data API: ТВ -> HTTPS moskva1147.proskurn.in
 (188.120.240.175) -> фиксированный SSH-канал -> обработчик 40.160.252.24.
 Это не SOCKS-прокси и не VPN. Доступны только именованные операции.
 TMDB и постеры: наш RU -> поставщик; при отказе RU -> US -> поставщик.

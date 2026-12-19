@@ -20,11 +20,12 @@ import (
 )
 
 type config struct {
-	Legacy  string            `json:"device_token_sha256"`
-	Weather map[string]string `json:"device_token_hashes"`
-	API     string            `json:"device_auth_sha256"`
-	Devices map[string]string `json:"device_auth_hashes"`
-	TTL     int64             `json:"cache_seconds"`
+	Synthetic string            `json:"synthetic_auth_sha256"`
+	Legacy    string            `json:"device_token_sha256"`
+	Weather   map[string]string `json:"device_token_hashes"`
+	API       string            `json:"device_auth_sha256"`
+	Devices   map[string]string `json:"device_auth_hashes"`
+	TTL       int64             `json:"cache_seconds"`
 }
 
 func allowed(token string, legacy string, others map[string]string) bool {
@@ -193,7 +194,13 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	auth := r.Header.Get("Authorization")
 	weather := strings.HasPrefix(r.URL.Path, "/tv-api/v1/weather/")
 	ok := false
-	if weather && strings.HasPrefix(auth, "Bearer ") {
+	if s.cfg.Synthetic != "" && allowed(auth, s.cfg.Synthetic, nil) {
+		if !weather {
+			fail(403, "forbidden")
+			return
+		}
+		ok = true
+	} else if weather && strings.HasPrefix(auth, "Bearer ") {
 		ok = matchesWeather(auth[7:], s.cfg)
 	} else if !weather {
 		ok = allowed(auth, s.cfg.API, s.cfg.Devices)
