@@ -14,6 +14,19 @@
 
   // ── Language: saved choice > #en/#ru > browser (EN only without Russian) > RU ──
   const EN = {
+    benefit0: "Start right away",
+    why0: "Weather and rates load in the background",
+    benefit1: "Your favourite apps",
+    why1: "Keep your top six in the first row",
+    benefit2: "Films for your mood",
+    why2: "Ask for a recommendation by voice",
+    benefit3: "Quiet evenings",
+    why3: "Set a volume limit for the night",
+    byAuthor: "Roman Proskurnin · creator",
+    whyTitle: "Why I built Proskurnin TV",
+    whyIntro: "The original home screen felt sluggish. I would press a button on the remote and wait for the TV to respond. That frustration is what started Proskurnin TV.",
+    whyMore: "At first I just wanted to get to my favourite apps faster. Then I gave Sber and Xiaomi the same settings menu so I could find everything in the same place in the kitchen and the living room.",
+
     moreSleep: "Set up network sleep",
     moreSound: "Set up sound",
     moreMenu: "How Home works",
@@ -54,9 +67,9 @@
 
     m1: 'Features', m2: 'Remote', m3: 'Releases', "m4": "Profiles", menu: 'Sections',
     "kicker": "Android TV · Sber and Xiaomi",
-    "h1": "Two TVs. One familiar menu",
-    "lead": "Move from the living room to the kitchen and find volume controls and the sleep timer right where you expect them on both Sber and Xiaomi. Forgot the name of last night’s film? Look it up in your watch history.",
-    cta1: 'What it does', cta2: 'Source on GitHub ↗', 'cap-home': 'Proskurnin TV home screen',
+    "h1": "Your TV should play, <em>not keep you waiting.</em>",
+    "lead": "A lightweight home screen for Android TV. Double-press Home to see your recent apps and pick the one you want.",
+    cta1: 'Explore features', cta2: 'Source on GitHub ↗', 'cap-home': 'Proskurnin TV home screen',
     facts: 'Project in numbers', f1: 'launcher releases in the changelog', f2: 'days from the first experiments to the current version',
     f3: 'current version · remote <span id="f-remote">—</span>', f4: 'API keys inside the app — they live on the server',
     s1k: 'Home screen', "s1h": "What would you like to do?", "s1p": "Choose a tile to see how to use a feature and which TVs support it.",
@@ -387,5 +400,9 @@
   });
 
   applyLang();
+  const hintBar = $('.hint');
+  new IntersectionObserver(([entry]) => {
+    hintBar.style.visibility = entry.isIntersecting ? 'hidden' : 'visible';
+  }).observe($('.benefits'));
   setTimeout(() => $('.hint').classList.add('off'), 12000);
 })();

@@ -222,9 +222,9 @@ def build(out: Path) -> dict:
         'stats': stats(releases, version_name(LAUNCHER_MANIFEST), version_name(REMOTE_MANIFEST)),
     }
 
-    # Content-hashed CSS/JS/icon; index.html gets the data inline.
+    # Content-hashed CSS/JS/icon and hero photo; index.html gets the data inline.
     index = (out / 'index.html').read_text(encoding='utf-8')
-    for rel in ('assets/style.css', 'assets/app.js', 'assets/favicon.svg'):
+    for rel in ('assets/style.css', 'assets/app.js', 'assets/favicon.svg', 'assets/family.webp'):
         path = out / rel
         raw = path.read_bytes()
         stem, ext = path.name.rsplit('.', 1)
