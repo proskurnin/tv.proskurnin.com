@@ -14,6 +14,21 @@
 
   // ── Language: saved choice > #en/#ru > browser (EN only without Russian) > RU ──
   const EN = {
+    newsLink: "What’s new in 1.74 ↓",
+    newsTitle: "What’s new on Sber and Xiaomi",
+    newsMenu0: "Settings",
+    newsMenu1: "One menu for both TVs",
+    newsMenu2: "All 16 items follow the same order. The last four are Power menu, Sound, Sleep and power, and Advanced.",
+    newsMenu3: "Changing a switch keeps the same row selected. Back goes up one level. Home closes settings.",
+    newsSound0: "Settings → Sound",
+    newsSound1: "Volume after dark",
+    newsSound2: "Choose quiet hours and a night volume limit. Turn on per-app volume memory so YouTube and supported streaming apps remember their own levels.",
+    newsSound3: "On compatible Sber TVs, Movie dynamics lets you try reducing volume swings for 30 seconds. On Xiaomi, the same item explains the TV’s sound settings.",
+    newsSleep0: "Settings → Sleep and power",
+    newsSleep1: "Wi-Fi during sleep and full shutdown",
+    newsSleep2: "Network sleep turns the screen off and keeps Wi-Fi on. Select “Shut down after” and choose a duration, such as three days.",
+    newsSleep3: "The TV shuts down after 72 hours of uninterrupted sleep. Wake it earlier and the timer starts over the next time it sleeps. Xiaomi nino 5925 requires a configured version 1.1 helper for the timer.",
+
     "t-tasks": "Task switcher",
     "t-tasks-s": "Double-press Home",
     "t-tasks-d": "See up to 12 recent apps. Without usage access the list shows apps opened from the launcher. OK opens an app, \u2193 selects the stop button and \u2191 returns to the selected tile. Confirm a force stop in Android. The app disappears until you open it again.",

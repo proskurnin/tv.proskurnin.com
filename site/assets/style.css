@@ -97,6 +97,16 @@ figcaption { font-size: 13px; color: var(--muted); text-align: center; margin-to
 h2 { font-size: clamp(28px, 3.2vw, 42px); line-height: 1.1; font-weight: 750; letter-spacing: -.015em; margin-bottom: 12px; text-wrap: balance; }
 .sec-head p:not(.kicker) { color: var(--ink-2); font-weight: 300; font-size: 18px; }
 
+/* Новые функции */
+.news-link { display: inline-block; color: #70ceff; letter-spacing: .06em; text-underline-offset: 4px; border-radius: 4px; }
+.highlights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.highlights article { padding: clamp(18px, 2vw, 28px); background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.highlights h3 { font-size: clamp(21px, 2vw, 26px); line-height: 1.2; text-wrap: balance; }
+.highlights p { margin-top: 14px; color: var(--ink-2); font-size: 16px; }
+.highlights p:first-child { margin: 0 0 12px; color: #70ceff; font-size: 15px; font-weight: 600; }
+.highlights article:nth-child(2) p:first-child { color: #ffb279; }
+.highlights article:last-child p:first-child { color: #77e4c1; }
+
 /* Плитки — как баннеры приложений на главном ряду */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .tile { position: relative; text-align: left; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-height: 132px; padding: 52px 18px 16px; border-radius: var(--radius); border: 1px solid rgba(255, 255, 255, .1); cursor: pointer; overflow: hidden;
@@ -194,7 +204,7 @@ dialog[open] { animation: pop .22s ease; }
   .bar-r { margin-left: auto; }
   .hero { grid-template-columns: 1fr; padding-top: 36px; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .remote, .two, .profiles { grid-template-columns: 1fr; }
+  .remote, .two, .profiles, .highlights { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   body { font-size: 16px; }
