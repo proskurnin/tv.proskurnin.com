@@ -80,3 +80,6 @@
 !/integrations/server/presence/proskurnin-relay.service
 !/integrations/server/presence/relay.conf
 !/integrations/server/presence/synthetic.conf
+
+!/builds/proskurnin-panel/
+!/builds/proskurnin-panel/app/

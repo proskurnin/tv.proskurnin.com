@@ -10,7 +10,10 @@ public class VoiceKeyService extends AccessibilityService {
  final Runnable single=()->{pendingShort=false;open(false);};
  final Runnable hold=()->{if(down)longPress=true;};
  final Runnable watchdog=()->reset();
- protected boolean onKeyEvent(KeyEvent e){if(wakeGuard!=null)wakeGuard.key(e);if(appKeys!=null&&appKeys.event(e))return true;int key=e.getKeyCode();android.view.InputDevice device=e.getDevice();boolean remoteF9=key==KeyEvent.KEYCODE_F9&&device!=null&&device.getVendorId()==0x7545&&device.getProductId()==0x0198;if(!remoteF9&&key!=KeyEvent.KEYCODE_ASSIST&&key!=KeyEvent.KEYCODE_VOICE_ASSIST)return false;if(!getSharedPreferences("preview",0).getBoolean("voice_key_enabled",true))return false;
+ protected boolean onKeyEvent(KeyEvent e){
+  if(SberPanelActivity.blocks(e))return true;
+  if(SberRemotePower.mapped(this,e))return false; // Reserved for HomeKeyService, never learn as an app shortcut.
+  if(wakeGuard!=null)wakeGuard.key(e);if(appKeys!=null&&appKeys.event(e))return true;int key=e.getKeyCode();android.view.InputDevice device=e.getDevice();boolean remoteF9=key==KeyEvent.KEYCODE_F9&&device!=null&&device.getVendorId()==0x7545&&device.getProductId()==0x0198;if(!remoteF9&&key!=KeyEvent.KEYCODE_ASSIST&&key!=KeyEvent.KEYCODE_VOICE_ASSIST)return false;if(!getSharedPreferences("preview",0).getBoolean("voice_key_enabled",true))return false;
   android.util.Log.i("ProskurninVoiceKey","action="+e.getAction()+" key="+key+" repeat="+e.getRepeatCount());
   if(e.getAction()==KeyEvent.ACTION_DOWN){if(!down){down=true;activeKey=key;started=e.getEventTime();longPress=false;h.postDelayed(hold,700);h.postDelayed(watchdog,10000);}if(e.isLongPress()||e.getEventTime()-started>=700)longPress=true;}
   else if(e.getAction()==KeyEvent.ACTION_UP){boolean launch=down&&activeKey==key&&!e.isCanceled(),dialog=longPress||e.getEventTime()-started>=700;reset();if(launch){if(dialog||pendingShort){h.removeCallbacks(single);pendingShort=false;open(true);}else{pendingShort=true;h.postDelayed(single,420);}}}return true;
@@ -28,6 +31,10 @@ public class VoiceKeyService extends AccessibilityService {
  public void onAccessibilityEvent(AccessibilityEvent e){if(e.getEventType()!=AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)return;String pkg=e.getPackageName()==null?null:e.getPackageName().toString(),cls=e.getClassName()==null?null:e.getClassName().toString();if(wakeGuard!=null)wakeGuard.window(pkg,cls);if("com.android.systemui".equals(pkg))android.util.Log.i("ProskurninVoiceKey","System window class="+cls);updateKeyFilter(SystemDialogKeys.suspended(systemDialog,pkg,cls));
  if("com.android.systemui".equals(pkg)&&"com.android.systemui.globalactions.GlobalActionsDialog$ActionsDialog".equals(cls)&&!UniversalProfile.enabled(this)&&getSharedPreferences("preview",0).getBoolean("power_menu",false)&&(PowerMenuActivity.visible||SystemClock.elapsedRealtime()-lastPowerMenu<=1500)){sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));return;}
  if("com.android.systemui".equals(pkg)&&"com.android.systemui.globalactions.GlobalActionsDialog$ActionsDialog".equals(cls)&&!UniversalProfile.enabled(this)&&getSharedPreferences("preview",0).getBoolean("power_menu",false)&&!powerPending&&SystemClock.elapsedRealtime()-lastPowerMenu>1500){powerPending=true;new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{powerPending=false;if(!ready||!systemDialog)return;lastPowerMenu=SystemClock.elapsedRealtime();sendBroadcast(new Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));startActivity(new Intent(this,PowerMenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP));});},"power-check").start();}
+ }
+ @Override protected void dump(java.io.FileDescriptor fd,java.io.PrintWriter out,String[] args){
+  super.dump(fd,out,args);
+  if(wakeGuard!=null&&wakeGuard.enabled)SberStandbyProbe.dump(this,out);
  }
  public void onInterrupt(){if(appKeys!=null)appKeys.clear();reset();h.removeCallbacks(single);pendingShort=false;}public void onDestroy(){if(wakeGuard!=null)wakeGuard.close();if(current==this)current=null;unregisterReceiver(windowReturn);onInterrupt();if(appKeys!=null)appKeys.close();super.onDestroy();}
 }

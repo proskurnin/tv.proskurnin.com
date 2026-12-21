@@ -20,9 +20,10 @@ final class SberWakeGuard {
   context=c;power=(PowerManager)c.getSystemService(Context.POWER_SERVICE);
   enabled=SberWakePolicy.supported(UniversalProfile.enabled(c),Build.MODEL,Build.DEVICE);
   standby=new SberStandbyNet(c,enabled);
-  if(enabled){IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);f.addAction(Intent.ACTION_SCREEN_ON);c.registerReceiver(receiver,f);}
+  if(enabled){IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);f.addAction(Intent.ACTION_SCREEN_ON);c.registerReceiver(receiver,f);standby.listen();}
  }
  void key(KeyEvent e){
+  if(enabled&&e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0&&e.getKeyCode()==KeyEvent.KEYCODE_POWER)standby.prepare();
   // A deliberate navigation after wake, including long Home, wins over automatic recovery.
   if(enabled&&e.getAction()==KeyEvent.ACTION_DOWN&&e.getKeyCode()!=KeyEvent.KEYCODE_POWER&&e.getKeyCode()!=KeyEvent.KEYCODE_WAKEUP&&e.getKeyCode()!=KeyEvent.KEYCODE_SLEEP)policy.cancel();
  }

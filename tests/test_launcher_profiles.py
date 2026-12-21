@@ -25,6 +25,23 @@ class PreviewManifestTest(unittest.TestCase):
         self.assertNotIn('android.permission.WAKE_LOCK', universal)
         self.assertNotIn('android.permission.WAKE_LOCK', permissions(self.preview))
         self.assertIn('android.permission.MODIFY_AUDIO_SETTINGS', universal)
+        standard_app = ET.fromstring(self.original).find('application')
+        portable_app = ET.fromstring(profiles.universal_manifest(self.original)).find('application')
+        self.assertIn('android.permission.FOREGROUND_SERVICE', standard)
+        self.assertNotIn('android.permission.FOREGROUND_SERVICE', universal)
+        for component in ('.SberStandbyService', '.SberStandbyProbe', '.SberPanelActivity', '.PanelUpdateReceiver'):
+            item, = [n for n in standard_app if n.get(A+'name') == component]
+            self.assertEqual(item.get(A+'exported'), 'false')
+            self.assertNotIn(component, [n.get(A+'name') for n in portable_app])
+
+        resume, = [n for n in standard_app if n.get(A+'name') == '.PanelResume']
+        self.assertEqual(resume.get(A+'permission'), 'local.proskurnin.permission.REMOTE_AI')
+        self.assertNotIn('.PanelResume', [n.get(A+'name') for n in portable_app])
+        trial = '.SberPanelTrialActivity'
+        item, = [n for n in standard_app if n.get(A+'name') == trial]
+        self.assertEqual(item.get(A+'permission'), 'android.permission.DUMP')
+        self.assertNotIn(trial, [n.get(A+'name') for n in portable_app])
+        self.assertNotIn('android.permission.WRITE_SECURE_SETTINGS', standard)
 
     def test_preview_cannot_be_home_or_background_service(self):
         self.assertEqual(self.preview.get('package'), 'local.proskurnin.xiaomipreview')

@@ -19,7 +19,11 @@ def check(payload):
     cases.append([payload,result])
 def health(key,value):
     check(dict(event='beat',seq=1,health={key:value}))
-for event in ('on','off','beat','unknown'):
+for event in (*status.EVENTS,'unknown'):
+    for reason in ('auto_after_sleep','custom',False):
+        check(dict(event=event,seq=3,health=dict(reason=reason)))
+    for minutes in (-1,0,2,10080,10081,None,False):
+        check(dict(event=event,seq=2,health=dict(sleep_s=122,standby_keep_wifi=True,standby_poweroff_min=minutes)))
     for seq in (0,10**9,10**9+1,None,False,1.0):
         check(dict(event=event,seq=seq))
 for key,(low,high) in status._INT.items():

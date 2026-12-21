@@ -144,6 +144,13 @@ func (s *service) backup(token string, report object) bool {
 	// Keep all timing fields in the primary immutable snapshot.
 	if health, ok := report["health"].(object); ok {
 		legacy := maps.Clone(health)
+		switch report["event"] {
+		case "standby", "poweroff", "poweroff_failed":
+			copy["event"] = "off"
+			for _, k := range []string{"standby_keep_wifi", "standby_poweroff_min", "sleep_s", "reason"} {
+				delete(legacy, k)
+			}
+		}
 		for k := range legacy {
 			if strings.HasPrefix(k, "net_") {
 				delete(legacy, k)

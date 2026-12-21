@@ -18,7 +18,83 @@ import java.util.concurrent.Executors;
  */
 final class TvPresence {
  static final long BEAT_MS=TvPresencePolicy.BEAT_MS;
- private static TvPresence instance;
+ private static volatile TvPresence instance;
+ private volatile long panelSince;
+ private int panelMinutes;
+ private final Runnable standby=new Runnable(){
+  public void run(){
+   if(panelSince==0)return;
+   panelEvent("standby");
+   handler.postDelayed(this,1800000L);
+  }
+ };
+ private final Runnable waitPanel=new Runnable(){
+  public void run(){
+   if(!app.getSystemService(PowerManager.class).isInteractive())return;
+   if(android.provider.Settings.Global.getInt(app.getContentResolver(),PanelSleep.PANEL,1)==0)
+    handler.postDelayed(this,1000);
+   else screenOn();
+  }
+ };
+ static void panelUpdating(){
+  TvPresence p=instance;
+  if(p==null)return;
+  p.handler.removeCallbacks(p.standby);
+  p.panelSince=0;
+  p.handler.post(p.waitPanel);
+ }
+ static void panelStart(Context c,long start,int minutes){
+  start(c);
+  TvPresence p=instance;
+  if(p==null)return;
+  p.handler.removeCallbacks(p.waitPanel);
+  p.panelMinutes=minutes;
+  p.panelSince=start;
+  p.lastSessionS=Math.max(0,start-p.screenOnAt)/1000;
+  p.on=false;
+  p.wake.reset(false);
+  p.bringup.stop();
+  p.handler.removeCallbacks(p.beat);
+  p.handler.removeCallbacks(p.checkOn);
+  p.standby.run();
+ }
+ static void panelEnd(){
+  TvPresence p=instance;
+  if(p==null)return;
+  p.panelSince=0;
+  p.handler.removeCallbacks(p.standby);
+  if(p.app.getSystemService(PowerManager.class).isInteractive())p.screenOn();
+  else p.send("off",0);
+ }
+ static void panelFailed(){
+  TvPresence p=instance;
+  if(p!=null&&p.panelSince!=0)p.panelEvent("poweroff_failed");
+ }
+ static void panelOff(){
+  TvPresence p=instance;
+  if(p==null||p.panelSince==0)return;
+  try{p.panelEvent("poweroff").get(5,java.util.concurrent.TimeUnit.SECONDS);}
+  catch(Exception ignored){}
+ }
+ private java.util.concurrent.Future<?> panelEvent(String event){
+  final long since=panelSince;
+  final int minutes=panelMinutes;
+  return net.submit(()->{
+   if(since==0||panelSince!=since)return;
+   try{
+    JSONObject body=payload(event);
+    JSONObject health=body.getJSONObject("health");
+    health.put("standby_keep_wifi",true);
+    health.put("standby_poweroff_min",minutes);
+    health.put("sleep_s",(SystemClock.elapsedRealtime()-since)/1000);
+    if(!event.equals("standby"))health.put("reason","auto_after_sleep");
+    try{ApiClient.request(app,"device/status",body);}
+    catch(ApiClient.LegacyStatusException old){
+     if(panelSince==since)ApiClient.request(app,"device/status",payload("off"));
+    }
+   }catch(Exception e){android.util.Log.w("ProskurninPresence",event+" not sent: "+e.getClass().getSimpleName());}
+  });
+ }
  final Context app;
  final Handler handler=new Handler(Looper.getMainLooper());
  final ExecutorService net=Executors.newSingleThreadExecutor();
@@ -62,9 +138,14 @@ final class TvPresence {
    },handler);
   }catch(RuntimeException ignored){} // checkOn also polls until validation.
   PowerManager pm=(PowerManager)app.getSystemService(Context.POWER_SERVICE);
-  if(pm==null||pm.isInteractive())screenOn();
+  if(pm==null||pm.isInteractive()){
+   if(PanelSleep.supported(app) &&
+       android.provider.Settings.Global.getInt(app.getContentResolver(),PanelSleep.PANEL,1)==0)
+    handler.post(waitPanel);
+   else screenOn();
+  }
  }
- void screenOn(){if(on)return;on=true;screenOnAt=SystemClock.elapsedRealtime();handler.removeCallbacks(beat);wake.reset(true);bringup.begin(screenOnAt);tryOn();handler.postDelayed(beat,BEAT_MS);}
+ void screenOn(){if(on||panelSince!=0)return;on=true;screenOnAt=SystemClock.elapsedRealtime();handler.removeCallbacks(beat);wake.reset(true);bringup.begin(screenOnAt);tryOn();handler.postDelayed(beat,BEAT_MS);}
  void screenOff(){if(!on)return;lastSessionS=(SystemClock.elapsedRealtime()-screenOnAt)/1000;on=false;wake.reset(false);bringup.stop();handler.removeCallbacks(checkOn);handler.removeCallbacks(beat);send("off",0);}
  void send(final String event,final int token){
   final long[] times="on".equals(event)?bringup.report():null;

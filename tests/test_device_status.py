@@ -5,6 +5,19 @@ from device_status import validate, Store, MAX_BODY  # noqa: E402
 
 
 class DeviceStatusTest(unittest.TestCase):
+    def test_panel_sleep(self):
+        health = dict(standby_keep_wifi=True, standby_poweroff_min=10080, sleep_s=300)
+        for event in ('standby', 'poweroff', 'poweroff_failed'):
+            fields = dict(health)
+            if event != 'standby':
+                fields['reason'] = 'auto_after_sleep'
+            self.assertEqual(validate(dict(event=event,seq=2,health=fields))['health'], fields)
+        for event,fields in [('on',health), ('beat',health), ('standby',dict(reason='auto_after_sleep')),
+                             ('poweroff',dict(reason='other')), ('standby',dict(sleep_s=-1)),
+                             ('standby',dict(standby_poweroff_min=10081))]:
+            with self.assertRaises(ValueError):
+                validate(dict(event=event,seq=2,health=fields))
+
     def test_net_bringup(self):
         times = dict(net_ready_ms=12000, net_wifi_start_ms=5000, net_search_ms=4000,
                      net_connect_ms=1000, net_ip_ms=1000, net_validate_ms=1000)

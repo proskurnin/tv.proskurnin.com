@@ -7,7 +7,8 @@ The fleet monitor (device serverops-monitor) reads the snapshot and tells the ow
 """
 import time
 
-EVENTS = ('on', 'beat', 'off')
+_SLEEP = ('standby', 'poweroff', 'poweroff_failed')
+EVENTS = ('on', 'beat', 'off') + _SLEEP
 API_GROUPS = ('weather', 'youtube', 'ai', 'cinema', 'tmdb', 'speech', 'dream')
 MAX_BODY = 4096
 _STR = {'version': 24, 'profile': 16, 'remote_version': 24, 'model': 40}
@@ -15,7 +16,8 @@ _INT = {'code': (0, 10 ** 6), 'uptime_s': (0, 10 ** 8), 'screen_on_s': (0, 10 **
         'wifi_rssi': (-127, 0), 'mem_free_mb': (0, 10 ** 6), 'storage_free_mb': (0, 10 ** 7)}
 _NET = ('net_ready_ms', 'net_wifi_start_ms', 'net_search_ms', 'net_connect_ms', 'net_ip_ms', 'net_validate_ms')
 _INT.update({key: (0, 10**9) for key in _NET})
-_BOOL = ('home_service', 'voice_service', 'dream_ours')
+_INT.update({'standby_poweroff_min': (0, 10080), 'sleep_s': (0, 10**8)})
+_BOOL = ('home_service', 'voice_service', 'dream_ours', 'standby_keep_wifi')
 
 
 def _int(v, lo, hi):
@@ -35,7 +37,13 @@ def validate(payload):
     if not isinstance(health, dict):
         raise ValueError('health')
     for k, v in health.items():
-        if k in _STR:
+        if k in ('standby_keep_wifi', 'standby_poweroff_min', 'sleep_s') and (event not in _SLEEP or v is None):
+            raise ValueError(k)
+        if k == 'reason':
+            if event not in ('poweroff', 'poweroff_failed') or v != 'auto_after_sleep':
+                raise ValueError(k)
+            out['health'][k] = v
+        elif k in _STR:
             if not isinstance(v, str) or len(v) > _STR[k]:
                 raise ValueError(k)
             out['health'][k] = v

@@ -41,6 +41,34 @@
   ],
   "screens": [
     {
+      "id": "lan-startup",
+      "priority": "P2",
+      "kind": "deferred",
+      "title": "Запуск LAN",
+      "reason": "Нужна проверка проводного подключения при пробуждении Sber и сверка времени с журналом Android."
+    },
+    {
+      "id": "lan-connect",
+      "priority": "P2",
+      "kind": "deferred",
+      "title": "Подключение LAN",
+      "reason": "Нужна проверка проводного подключения при пробуждении Sber и сверка времени с журналом Android."
+    },
+    {
+      "id": "lan-ip",
+      "priority": "P2",
+      "kind": "deferred",
+      "title": "Получение адреса LAN",
+      "reason": "Нужна проверка проводного подключения при пробуждении Sber и сверка времени с журналом Android."
+    },
+    {
+      "id": "lan-validate",
+      "priority": "P2",
+      "kind": "deferred",
+      "title": "Проверка интернета LAN",
+      "reason": "Нужна проверка проводного подключения при пробуждении Sber и сверка времени с журналом Android."
+    },
+    {
       "id": "wifi-startup",
       "priority": "P2",
       "kind": "deferred",
@@ -211,6 +239,30 @@
       "masks": []
     },
     {
+      "id": "sber-panel-update",
+      "priority": "P2",
+      "kind": "manual",
+      "title": "Обновление Home при погашенной панели Sber",
+      "steps": [],
+      "expected": [
+        "Обновление Home"
+      ],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sber-panel-trial",
+      "priority": "P2",
+      "kind": "manual",
+      "title": "Проверка сетевого ожидания Sber перед отключением панели",
+      "steps": [],
+      "expected": [
+        "Проверка сетевого ожидания"
+      ],
+      "forbidden": [],
+      "masks": []
+    },
+    {
       "id": "power-menu",
       "priority": "P1",
       "kind": "manual",
@@ -229,6 +281,46 @@
           "reason": "название и счётчик личного YouTube-профиля, видимые на фоновом домашнем экране"
         }
       ]
+    },
+    {
+      "id": "sleep-power",
+      "priority": "P2",
+      "kind": "manual",
+      "title": "Сон и питание",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sleep-timer",
+      "priority": "P2",
+      "kind": "manual",
+      "title": "Срок полного выключения",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sleep-confirm",
+      "priority": "P2",
+      "kind": "manual",
+      "title": "Подтверждение таймера",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "remote-standby",
+      "priority": "P2",
+      "kind": "manual",
+      "title": "Пульт в режиме сна с сетью",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
     },
     {
       "id": "remote-main",
@@ -309,8 +401,16 @@
       "priority": "P2",
       "kind": "tv",
       "title": "История изменений лаунчера",
-      "steps": ["HOME", "OPEN_SETTINGS", "UP", "OK"],
-      "expected": ["История изменений", "Текущая версия"],
+      "steps": [
+        "HOME",
+        "OPEN_SETTINGS",
+        "UP",
+        "OK"
+      ],
+      "expected": [
+        "История изменений",
+        "Текущая версия"
+      ],
       "forbidden": [],
       "masks": []
     },
@@ -333,8 +433,20 @@
       "priority": "P2",
       "kind": "tv",
       "title": "Интервал двойного Home",
-      "steps": ["HOME", "OPEN_APP_KEYS", "DOWN", "DOWN", "DOWN", "DOWN", "DOWN", "OK"],
-      "expected": ["Интервал двойного Home", "350 мс"],
+      "steps": [
+        "HOME",
+        "OPEN_APP_KEYS",
+        "DOWN",
+        "DOWN",
+        "DOWN",
+        "DOWN",
+        "DOWN",
+        "OK"
+      ],
+      "expected": [
+        "Интервал двойного Home",
+        "350 мс"
+      ],
       "forbidden": [],
       "masks": []
     },
@@ -673,6 +785,106 @@
       "forbidden": [],
       "masks": [],
       "input": "movie_interstellar_original"
+    },
+    {
+      "id": "sound-settings",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Звук · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-limit",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Максимум громкости · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-night",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Ночной максимум · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-start",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Начало ночи · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-end",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Конец ночи · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-wake",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Максимум при пробуждении · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-speech",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Речь и перепады громкости · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-memory",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Память громкости приложений · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-forget",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Подтверждение удаления уровней без удаления · Sber 1.70, без изменения настроек",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "sound-dynamics",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Динамика фильма · Sber 1.71, открыть без включения эффекта",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
     }
   ]
 }

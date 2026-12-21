@@ -10,11 +10,11 @@ def universal_manifest(source):
     """Same application identity, opt-in platform services, no boot takeover."""
     root = ET.fromstring(source)
     for permission in root.findall('uses-permission'):
-        if permission.get(ANDROID + 'name') == 'android.permission.WAKE_LOCK':
+        if permission.get(ANDROID + 'name') in {'android.permission.WAKE_LOCK', 'android.permission.FOREGROUND_SERVICE'}:
             root.remove(permission)
     app = root.find('application')
     for child in list(app):
-        if child.get(ANDROID + 'name') in {'.BootHomeReceiver', '.PowerMenuActivity'}:
+        if child.get(ANDROID + 'name') in {'.BootHomeReceiver', '.PowerMenuActivity', '.SberStandbyService', '.SberStandbyProbe', '.SberPanelTrialActivity', '.SberPanelActivity', '.PanelResume', '.PanelUpdateReceiver'}:
             app.remove(child)
     ET.SubElement(app, 'meta-data', {ANDROID + 'name': 'proskurnin.universal', ANDROID + 'value': 'true'})
     ET.SubElement(app, 'provider', {

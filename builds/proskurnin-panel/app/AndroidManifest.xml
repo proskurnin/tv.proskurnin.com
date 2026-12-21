@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.proskurnin.panel" android:versionCode="2" android:versionName="1.1">
+    <uses-permission android:name="local.proskurnin.permission.REMOTE_AI"/>
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <application android:allowBackup="false" android:label="Proskurnin · Панель Sber">
+        <activity android:name=".UpdateActivity" android:screenOrientation="landscape" android:excludeFromRecents="true" android:exported="false"/>
+        <service android:name=".PanelService" android:permission="local.proskurnin.permission.REMOTE_AI" android:exported="true"/>
+        <receiver android:name=".Restore" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+        </receiver>
+    </application>
+</manifest>

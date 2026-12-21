@@ -220,9 +220,10 @@ public class MainActivity extends Activity {
   prefs.edit().putString("youtube_data",result.toString()).putBoolean("youtube_error",result.optBoolean("stale",false)).apply();android.util.Log.i("ProskurninAPI","YouTube counter updated via RU -> US");}catch(Exception ignored){if(!session.isCanceled())prefs.edit().putBoolean("youtube_error",true).apply();}finally{final boolean success=ok;h.post(()->{youtubeBusy=false;widgetFinished(3,success);});}},"youtube-counter").start();}
  void quick(){int action=quickAction(topIndex);if(action==6){showTaskSwitcher(true, false, System.currentTimeMillis());return;}if(UniversalProfile.enabled(this)&&action==2){UniversalProfile.settings(this);return;}if(PreviewProfile.enabled(this)&&action==2){PreviewProfile.settings(this);return;}if(action==0)sources();else if(action==1){
   NetBringupPolicy status=NetBringup.view();
-  if(status!=null&&status.expired(SystemClock.elapsedRealtime()))openIntent(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
+  if(status!=null&&status.lan&&!status.done)openIntent(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS));
+  else if(status!=null&&status.expired(SystemClock.elapsedRealtime()))openIntent(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
   else WifiAccess.open(this);
- }else if(action==3)profile();else if(action==4)toggleVpn();else if(action==5)startActivity(new Intent(this,MovieActivity.class));else new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Настройки")).setItems(new String[]{"Настройки телевизора","Оформление экрана","Погода и поставщики","Кнопка VPN: "+(prefs.getBoolean("vpn_button",true)?"вкл":"выкл"),"Приложения главного экрана","Счётчик YouTube","AI-подбор: "+(prefs.getBoolean("ai_enabled",true)?"вкл":"выкл"),"Кнопка помощника: "+(prefs.getBoolean("voice_key_enabled",true)?"вкл":"выкл"),"Диалог с AI","Заставка","Пульт с телефона","Кнопки приложений на пульте","Меню питания Proskurnin: "+(prefs.getBoolean("power_menu",false)?"вкл":"выкл"),"Громкость приложений"},(d,n)->{if(n==13)AppVolume.menu(this);else if(n==0)openIntent(new Intent("android.settings.SETTINGS"));else if(n==1)settings();else if(n==2)weatherSettings();else if(n==3){prefs.edit().putBoolean("vpn_button",!prefs.getBoolean("vpn_button",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}else if(n==4)chooseFavoriteSlot();else if(n==5)youtubeSettings();else if(n==7){prefs.edit().putBoolean("voice_key_enabled",!prefs.getBoolean("voice_key_enabled",true)).apply();}else if(n==8)startActivity(new Intent(this,AssistantActivity.class));else if(n==9)dreamMenu();else if(n==12){if(prefs.getBoolean("power_menu",false)){prefs.edit().putBoolean("power_menu",false).apply();}else new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{if(ready)prefs.edit().putBoolean("power_menu",true).apply();Toast.makeText(this,ready?"Меню питания включено":"Помощник питания не установлен или недоступен",1).show();});}).start();}else if(n==11)startActivity(new Intent(this,AppKeySettingsActivity.class));else if(n==10)openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));else{prefs.edit().putBoolean("ai_enabled",!prefs.getBoolean("ai_enabled",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}}).setNegativeButton("Закрыть",null).show();}
+ }else if(action==3)profile();else if(action==4)toggleVpn();else if(action==5)startActivity(new Intent(this,MovieActivity.class));else new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Настройки")).setItems(PanelSleep.settings(this,new String[]{"Настройки телевизора","Оформление экрана","Погода и поставщики","Кнопка VPN: "+(prefs.getBoolean("vpn_button",true)?"вкл":"выкл"),"Приложения главного экрана","Счётчик YouTube","AI-подбор: "+(prefs.getBoolean("ai_enabled",true)?"вкл":"выкл"),"Кнопка помощника: "+(prefs.getBoolean("voice_key_enabled",true)?"вкл":"выкл"),"Диалог с AI","Заставка","Пульт с телефона","Кнопки приложений на пульте","Меню питания Proskurnin: "+(prefs.getBoolean("power_menu",false)?"вкл":"выкл"),"Звук"}),(d,n)->{if(n==14)PanelSleep.menu(this);else if(n==13)SoundMenu.show(this);else if(n==0)openIntent(new Intent("android.settings.SETTINGS"));else if(n==1)settings();else if(n==2)weatherSettings();else if(n==3){prefs.edit().putBoolean("vpn_button",!prefs.getBoolean("vpn_button",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}else if(n==4)chooseFavoriteSlot();else if(n==5)youtubeSettings();else if(n==7){prefs.edit().putBoolean("voice_key_enabled",!prefs.getBoolean("voice_key_enabled",true)).apply();}else if(n==8)startActivity(new Intent(this,AssistantActivity.class));else if(n==9)dreamMenu();else if(n==12){if(prefs.getBoolean("power_menu",false)){prefs.edit().putBoolean("power_menu",false).apply();}else new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{if(ready)prefs.edit().putBoolean("power_menu",true).apply();Toast.makeText(this,ready?"Меню питания включено":"Помощник питания не установлен или недоступен",1).show();});}).start();}else if(n==11)startActivity(new Intent(this,AppKeySettingsActivity.class));else if(n==10)openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));else{prefs.edit().putBoolean("ai_enabled",!prefs.getBoolean("ai_enabled",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}}).setNegativeButton("Закрыть",null).show();}
 
  final Runnable tick=new Runnable(){public void run(){if(!active)return; updateTime(); refreshNetwork();  loadBackground();screen.invalidate();h.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
  static boolean homeResumed;
@@ -261,7 +262,22 @@ public class MainActivity extends Activity {
 
  public void onCreate(Bundle b){super.onCreate(b);TvPresence.start(this);getWindow().setBackgroundDrawable(new ColorDrawable(0xff10141d));getWindow().getDecorView().setSystemUiVisibility(5894);prefs=getSharedPreferences("preview",0);PreviewProfile.initialize(this);UniversalProfile.initialize(this);speed=new NetworkSpeedProbe(this,()->{if(active)screen.invalidate();});if(prefs.contains("yandex_key"))prefs.edit().remove("yandex_key").apply();if(prefs.contains("weather_value"))weather=cachedWeather();screen=new Screen();effects=new HomeEffects(this);setContentView(effects);if(b==null)routerHome(getIntent());}
 
- protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);routerHome(intent);if(intent.hasCategory(Intent.CATEGORY_HOME)){confirmDown=false;finishMove(false);drawer=false;inOther=false;top=false;updateSpeedFocus();screen.invalidate();}}
+ final HomeDialogs<AlertDialog> homeDialogs = new HomeDialogs<>();
+ @Override protected void onNewIntent(Intent intent) {
+  super.onNewIntent(intent);
+  setIntent(intent);
+  if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+   homeDialogs.close(d -> { if (d.isShowing()) d.dismiss(); });
+   if (backgroundMenu != null) backgroundMenu.stopTransfer();
+   confirmDown = false;
+   finishMove(false);
+   drawer = inOther = top = false;
+   updateSpeedFocus();
+   screen.invalidate();
+  }
+  // A second Home can open the switcher. Do not dismiss that new window.
+  routerHome(intent);
+ }
  public void onBackPressed(){backToApps();}
  private boolean resumed;
  private final Runnable releaseArtwork=()->{
@@ -512,27 +528,34 @@ public class MainActivity extends Activity {
  void drawQuickIcon(Canvas c,int i,float x,float y){c.save();c.translate(x,y);p.setStrokeWidth(3.5f);p.setStrokeCap(Paint.Cap.ROUND);if(i==0){c.drawRoundRect(new RectF(-24,-19,24,19),5,5,p);c.drawLine(-32,0,7,0,p);c.drawLine(0,-8,8,0,p);c.drawLine(0,8,8,0,p);c.drawLine(-9,27,9,27,p);c.drawLine(0,20,0,27,p);}else if(i==1){if(networkTransport==2){int signalColor=p.getColor();for(int arc=4;arc>=1;arc--){float radius=arc*8;p.setColor(WifiSignal.lit(wifiLevel,arc)?signalColor:0xff506072);c.drawArc(new RectF(-radius,13-radius,radius,13+radius),222,96,false,p);}p.setColor(wifiLevel>=0?signalColor:0xff506072);p.setStyle(Paint.Style.FILL);c.drawCircle(0,18,3.5f,p);p.setStyle(Paint.Style.STROKE);p.setColor(signalColor);}else if(networkTransport==1){c.drawRoundRect(new RectF(-19,-24,19,9),4,4,p);for(int k=-10;k<=10;k+=10)c.drawLine(k,-18,k,-10,p);c.drawLine(0,10,0,25,p);c.drawLine(-23,25,23,25,p);c.drawCircle(-23,25,3,p);c.drawCircle(23,25,3,p);}else{c.drawCircle(0,0,24,p);c.drawOval(new RectF(-11,-24,11,24),p);c.drawLine(-24,0,24,0,p);}}else if(i==6){c.drawRoundRect(new RectF(-24,-18,8,12),4,4,p);c.drawRoundRect(new RectF(-7,-8,25,22),4,4,p);}else if(i==2){Path gear=new Path();for(int k=0;k<64;k++){double a=k*Math.PI/32;float radius=(k%8>=2&&k%8<=5)?27:20;float gx=(float)Math.cos(a)*radius,gy=(float)Math.sin(a)*radius;if(k==0)gear.moveTo(gx,gy);else gear.lineTo(gx,gy);}gear.close();c.drawPath(gear,p);c.drawCircle(0,0,8,p);}else if(i==4){p.setColor(vpnToggle.pending?0xffffce83:vpnActive?0xff9cdeb5:!vpnKnown?0xffffce83:Color.WHITE);Path shield=new Path();shield.moveTo(0,-27);shield.lineTo(23,-17);shield.lineTo(21,10);shield.quadTo(16,23,0,30);shield.quadTo(-16,23,-21,10);shield.lineTo(-23,-17);shield.close();c.drawPath(shield,p);if(vpnToggle.pending){c.drawCircle(0,0,10,p);c.drawLine(0,-7,0,0,p);c.drawLine(0,0,6,4,p);}else if(!vpnKnown){c.drawLine(0,-10,0,4,p);c.drawCircle(0,13,1,p);}else if(vpnActive){c.drawLine(-10,0,-2,9,p);c.drawLine(-2,9,12,-9,p);}else{c.drawLine(-8,-8,8,8,p);c.drawLine(-8,8,8,-8,p);}}else if(i==5){Path star=new Path();star.moveTo(0,-27);star.lineTo(8,-8);star.lineTo(27,0);star.lineTo(8,8);star.lineTo(0,27);star.lineTo(-8,8);star.lineTo(-27,0);star.lineTo(-8,-8);star.close();c.drawPath(star,p);}else{c.drawCircle(0,0,28,p);c.drawCircle(0,-9,8,p);c.drawArc(new RectF(-17,4,17,32),190,160,false,p);}if(i==1&&networkState!=2&&(NetBringup.view()==null||!NetBringup.view().eligible)){p.setColor(networkState==0?0xffff8992:0xffffce83);if(networkState==0){c.drawLine(-28,30,28,-30,p);}else{c.drawLine(28,-16,28,6,p);c.drawCircle(28,16,1,p);}}p.setStrokeCap(Paint.Cap.BUTT);c.restore();}
  void rates(Canvas c){CurrencyWidget.draw(MainActivity.this,c);}
  void drawStats(Canvas c){text(c,stats.cpu,1650,81,18,stats.cpuPercent>=90?0xffffce83:0xffb8c3d4,light);text(c,stats.ram,1650,111,18,stats.ramPercent>=90?0xffffce83:0xffb8c3d4,light);text(c,stats.disk,1650,141,16,stats.diskPercent>=90?0xffffce83:0xffb8c3d4,light);}
- void drawBringup(Canvas c){
+ private final Runnable redrawConnection=()->{if(active&&!drawer)invalidate();};
+ boolean drawBringup(Canvas c){
+  removeCallbacks(redrawConnection);
   NetBringupPolicy status=NetBringup.view();
-  if(status==null||status.done||!active)return;
-  long now=SystemClock.elapsedRealtime();
-  if(now-status.start<NetBringupPolicy.TIMEOUT)
-   postInvalidateDelayed(Math.min(NetBringupPolicy.TIMEOUT-(now-status.start),
-     now-status.start<300?300-(now-status.start):status.eligible?200:1000));
-  if(!status.visible(now))return;
-  boolean failed=status.expired(now);
-  p.setStyle(Paint.Style.FILL);
-  p.setTextAlign(Paint.Align.LEFT);
-  p.setColor(0xb3212d42);
-  c.drawRoundRect(new RectF(80,134,628,198),18,18,p);
-  text(c,status.label(now),100,failed?175:168,26,Color.WHITE,medium);
-  if(failed)text(c,"Настройки Wi-Fi",422,175,21,0xffbce4ff,medium);
-  else{
-   p.setColor(0x55ffffff);
-   c.drawRoundRect(new RectF(100,181,608,187),3,3,p);
-   p.setColor(0xff90dcff);
-   c.drawRoundRect(new RectF(100,181,100+508*status.progress(now),187),3,3,p);
+  if(status==null||status.done||!active||!NetBringupPolicy.usesHintArea(top,top?quickAction(topIndex):-1))return false;
+  long now=SystemClock.elapsedRealtime(),elapsed=now-status.start;
+  if(elapsed<NetBringupPolicy.TIMEOUT){
+   long delay=elapsed<300?300-elapsed:status.eligible?32:300;
+   postDelayed(redrawConnection,Math.min(delay,NetBringupPolicy.TIMEOUT-elapsed));
   }
+  if(!status.visible(now))return status.eligible;
+  // Same baseline and right edge as quick-menu hints, independent of label width.
+  final float right=1616, width=508, left=right-width;
+  p.setStyle(Paint.Style.FILL);
+  p.setTextAlign(Paint.Align.RIGHT);
+  boolean failed=status.expired(now);
+  String label=status.label(now);
+  if(failed)label+=status.lan?" · Настройки сети":" · Настройки Wi-Fi";
+  text(c,label,right,196,27,Color.WHITE,medium);
+  p.setTextAlign(Paint.Align.LEFT);
+  if(!failed){
+   float filled=width*status.animatedProgress(now);
+   p.setColor(0x55ffffff);
+   c.drawRoundRect(left,210,right,216,3,3,p);
+   p.setColor(0xff90dcff);
+   if(filled>0)c.drawRoundRect(left,210,left+filled,216,3,3,p);
+  }
+  return true;
  }
  void drawYoutube(Canvas c){
   if(!prefs.getBoolean("youtube_enabled",true))return;
@@ -555,16 +578,13 @@ public class MainActivity extends Activity {
  }
  protected void onDraw(Canvas c){super.onDraw(c);c.save();c.scale(getWidth()/1920f,getHeight()/1080f);boolean fancy=prefs.getBoolean("design",true);updateShine(fancy);c.drawColor(0xff10141d);if(bg!=null&&fancy){float fade=Math.min(1f,(SystemClock.elapsedRealtime()-backgroundFade)/1200f);p.setAlpha(255);if(previousBg!=null)drawBackground(c,previousBg);p.setAlpha(previousBg==null?255:Math.round(255*fade));drawBackground(c,bg);p.setAlpha(255);c.drawColor(Color.argb(Math.round(255*BackgroundConfig.dim(prefs.getInt("background_dim",69))/100f),16,20,29));if(previousBg!=null&&fade<1&&active)postInvalidateDelayed(34);else previousBg=null;}
  if(drawer){text(c,inOther?"Прочее":"Все приложения",112,105,48,Color.WHITE,medium);text(c,inOther?"← Все приложения":"↑ Основной экран",1470,102,28,0xffbec8d9,light);int row=extraIndex/6;int first=Math.max(0,row-2)*6;for(int i=first;i<Math.min(extras.size(),first+18);i++){Entry entry=extras.get(i);card(c,entry.name,entry.icon,112+(i%6)*285,190+((i-first)/6)*270,i==extraIndex,fancy);}if(extras.isEmpty())text(c,loadingApps?"Загрузка приложений…":"Папка пуста",112,300,36,0xffbec8d9,light);text(c,moving?"Перемещение: стрелки · OK — сохранить · Back — отмена":"Удерживайте OK — переместить или убрать в «Прочее»",112,1030,23,0xffbec8d9,light);text(c,(extras.isEmpty()?"0":(extraIndex+1)+"")+" / "+extras.size(),1690,1030,24,0xffbec8d9,light);
- }else{String[] quickNames={"Источники","Сеть · "+network+(networkTransport==2&&!wifiSsid.isEmpty()?" · "+wifiSsid:"")+(networkTransport==2?wifiLevel>=0?" · сигнал "+wifiLevel+"/4":" · сигнал неизвестен":"")+(speed==null?"":speed.label()),"Настройки","Google · профиль",vpnToggle.pending?(vpnToggle.target?"VPN · подключение…":"VPN · отключение…"):!vpnKnown?"VPN · состояние неизвестно":vpnActive?"VPN включён · нажмите для отключения":"VPN выключен · нажмите для подключения","AI · подобрать фильм","Диспетчер задач"};for(int i=0;i<quickCount();i++){float x=1632-quickCount()*112+i*112;boolean focused=top&&topIndex==i;r.set(x,55,x+96,151);p.setStyle(Paint.Style.FILL);p.setColor(PANEL_BACKGROUND);c.drawRoundRect(r,28,28,p);p.setColor(focused?0xffc3dcff:0xffe1e6ef);p.setStrokeWidth(focused?3:2);p.setStyle(Paint.Style.STROKE);if(focused)c.drawRoundRect(r,28,28,p);drawQuickIcon(c,quickAction(i),x+48,103);p.setStyle(Paint.Style.FILL);}if(top){p.setTextAlign(Paint.Align.RIGHT);String hint=quickNames[quickAction(topIndex)];
-  NetBringupPolicy status=NetBringup.view();
-  if(status!=null&&status.eligible&&!status.done&&(quickAction(topIndex)==1||quickAction(topIndex)==4))
-   hint=quickAction(topIndex)==1?"Настройки Wi-Fi":"";
+ }else{String[] quickNames={"Источники","Сеть · "+network+(networkTransport==2&&!wifiSsid.isEmpty()?" · "+wifiSsid:"")+(networkTransport==2?wifiLevel>=0?" · сигнал "+wifiLevel+"/4":" · сигнал неизвестен":"")+(speed==null?"":speed.label()),"Настройки","Google · профиль",vpnToggle.pending?(vpnToggle.target?"VPN · подключение…":"VPN · отключение…"):!vpnKnown?"VPN · состояние неизвестно":vpnActive?"VPN включён · нажмите для отключения":"VPN выключен · нажмите для подключения","AI · подобрать фильм","Диспетчер задач"};for(int i=0;i<quickCount();i++){float x=1632-quickCount()*112+i*112;boolean focused=top&&topIndex==i;r.set(x,55,x+96,151);p.setStyle(Paint.Style.FILL);p.setColor(PANEL_BACKGROUND);c.drawRoundRect(r,28,28,p);p.setColor(focused?0xffc3dcff:0xffe1e6ef);p.setStrokeWidth(focused?3:2);p.setStyle(Paint.Style.STROKE);if(focused)c.drawRoundRect(r,28,28,p);drawQuickIcon(c,quickAction(i),x+48,103);p.setStyle(Paint.Style.FILL);}if(!drawBringup(c)&&top){p.setTextAlign(Paint.Align.RIGHT);String hint=quickNames[quickAction(topIndex)];
   p.setTextSize(27);p.setTypeface(medium);
   int size=quickAction(topIndex)==1?Math.min(27,(int)(1500f*27/Math.max(1,p.measureText(hint)))):27;
   text(c,hint,1616,196,size,Color.WHITE,medium);p.setTextAlign(Paint.Align.LEFT);}
 
  text(c,clock,64,410,280,Color.WHITE,light);text(c,date,84,470,32,0xffced6e0,light);String[] w=weather.split("\n");for(int k=0;k<w.length;k++){if(k==1){int kind=prefs.getInt("weather_kind",WeatherState.legacy(w[k]));text(c,w[k],134,606,27,0xffe1e6ef,light);WeatherIcon.inline(c,kind,prefs.getBoolean("weather_night",false),84,606,38,0xffe1e6ef,p,w[k]);try{double wind=Double.parseDouble(prefs.getString("weather_wind","NaN"));if(wind>=10){float wx=146+p.measureText(w[k]);String windText=String.format(new Locale("ru"),"%.0f м/с",wind);text(c,windText,wx+46,606,23,0xffe1e6ef,light);WeatherIcon.inline(c,WeatherState.WIND,false,wx,606,36,0xffe1e6ef,p,windText);}}catch(Exception ignored){}}else text(c,k==2?w[k]+" · "+weatherStamp():w[k],84,566+k*40,k==0?36:CAPTION_SIZE,k==0?0xffe1e6ef:0x80e1e6ef,light);}
- drawYoutube(c);drawBringup(c);drawStats(c);rates(c);for(int i=0;i<pkgs.length;i++)card(c,names[i],icons[i],AppArrangement.homeLeft(pkgs.length)+i*285,716,i==selected&&!top,fancy);if(pkgs.length==0)text(c,"↓ Выберите приложения в нижнем списке",580,825,32,0xffbec8d9,light);text(c,moving?"Перемещение: ← → · OK — сохранить · Back — отмена":"↓ Все приложения   ·   Долгий ОК — Вспомогательное меню",480,1030,23,0xffbec8d9,light);}
+ drawYoutube(c);drawStats(c);rates(c);for(int i=0;i<pkgs.length;i++)card(c,names[i],icons[i],AppArrangement.homeLeft(pkgs.length)+i*285,716,i==selected&&!top,fancy);if(pkgs.length==0)text(c,"↓ Выберите приложения в нижнем списке",580,825,32,0xffbec8d9,light);text(c,moving?"Перемещение: ← → · OK — сохранить · Back — отмена":"↓ Все приложения   ·   Долгий ОК — Вспомогательное меню",480,1030,23,0xffbec8d9,light);}
  c.restore();}
  }
 }

@@ -14,7 +14,12 @@ final class LauncherDialogs {
     public View getView(int position,View old,ViewGroup parent){TextView t=(TextView)super.getView(position,old,parent);t.setTextSize(18);t.setTextColor(0xffe1e8f1);t.setTypeface(Typeface.create("sans-serif",0));t.setGravity(Gravity.CENTER_VERTICAL);t.setMinHeight(dp(context,46));t.setSingleLine(false);t.setPadding(dp(context,18),dp(context,10),dp(context,18),dp(context,10));return t;}
    };super.setAdapter(adapter,listener);return this;
   }
-  @Override public AlertDialog create(){AlertDialog dialog=super.create();dialog.setOnShowListener(d->decorate(dialog));return dialog;}
+  @Override public AlertDialog create(){
+   AlertDialog dialog=super.create();
+   if(context instanceof MainActivity)((MainActivity)context).homeDialogs.track(dialog);
+   dialog.setOnShowListener(d->decorate(dialog));
+   return dialog;
+  }
  }
  static void decorate(AlertDialog d){Context c=d.getContext();Window w=d.getWindow();if(w==null)return;
   w.setBackgroundDrawable(shape(c,0xff182330,0xff394b60,20));WindowManager.LayoutParams a=w.getAttributes();a.dimAmount=.65f;a.width=Math.min(dp(c,520),(int)(c.getResources().getDisplayMetrics().widthPixels*.82));w.setAttributes(a);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);

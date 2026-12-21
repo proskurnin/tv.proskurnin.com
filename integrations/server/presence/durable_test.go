@@ -156,3 +156,42 @@ func TestBringupMonitor(t *testing.T) {
 		t.Fatal("timings missing from monitor")
 	}
 }
+
+func TestPanelEventsSurviveRestartAndMirror(t *testing.T) {
+	for _, event := range []string{"standby", "poweroff", "poweroff_failed"} {
+		t.Run(event, func(t *testing.T) {
+			path := t.TempDir() + "/state.json"
+			auth := testCreds()
+			svc := &service{path: path, auth: auth, devices: make(map[string]object)}
+			if invoke(svc, "POST", endpoint, "tv-b", `{"event":"beat","seq":1}`).Code != 200 {
+				t.Fatal("second TV")
+			}
+			reason := ""
+			if event != "standby" {
+				reason = `,"reason":"auto_after_sleep"`
+			}
+			body := fmt.Sprintf(`{"event":"%s","seq":2,"health":{"code":119,"standby_keep_wifi":true,"standby_poweroff_min":2,"sleep_s":118%s}}`, event, reason)
+			if invoke(svc, "POST", endpoint, "tv-a", body).Code != 200 {
+				t.Fatal("first TV")
+			}
+			saved, err := restore(path, auth, time.Now().Unix())
+			if err != nil || len(saved) != 2 {
+				t.Fatal("restart", err)
+			}
+			svc.mirror = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+				raw, err := io.ReadAll(r.Body)
+				if err != nil || string(raw) != `{"event":"off","health":{"code":119},"seq":2}` {
+					t.Fatal("bad compatibility report")
+				}
+				return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
+			})}
+			if !svc.backup("test", saved["tv-a"]) {
+				t.Fatal("backup")
+			}
+			m := invoke(&service{auth: auth, devices: saved}, "GET", endpoint, "serverops-monitor", "")
+			if m.Code != 200 || !strings.Contains(m.Body.String(), `"event":"`+event+`"`) || !strings.Contains(m.Body.String(), `"sleep_s":118`) {
+				t.Fatal("monitor lost event")
+			}
+		})
+	}
+}

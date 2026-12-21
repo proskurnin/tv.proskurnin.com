@@ -19,9 +19,30 @@ final class RemoteHttp implements AutoCloseable {
   if(method.equals("GET")&&(path.equals("/remote-ca.mobileconfig")||path.equals("/ca.cer"))){String name=path.substring(1);send(out,200,path.endsWith("mobileconfig")?"application/x-apple-aspen-config":"application/pkix-cert",RemoteTls.read(new File(service.getFilesDir(),name),16384),null);return;}
   if(!tls&&(path.equals("/api/text")||path.equals("/api/voice")||path.equals("/api/assistant"))){reply(out,403,new JSONObject().put("error","https_required"),null);return;}
   JSONObject body=new JSONObject();if(method.equals("POST")){if(!(originBase).equals(origin)||!"1".equals(headers.get("x-tv-request"))||!headers.getOrDefault("content-type","").startsWith("application/json")){reply(out,403,new JSONObject().put("error","origin_required"),null);return;}body=new JSONObject(new String(raw,"UTF-8"));}
+  boolean asleep = "SaluteTV".equals(android.os.Build.MODEL) && "m7332_eu".equals(android.os.Build.DEVICE)
+      && android.provider.Settings.Global.getInt(service.getContentResolver(),"power_picture_off",1)==0;
+  if(asleep){
+   service.auth.closePairing();
+   TextInputService.reset();
+   if(!tls || !(path.equals("/api/state") || path.equals("/api/wake"))){
+    reply(out,403,new JSONObject().put("error","standby"),null);return;
+   }
+  }
   if(method.equals("POST")&&path.equals("/api/pair")){try{reply(out,200,service.auth.pair(body.getString("code"),body.optString("name","Телефон"),socket.getInetAddress().getHostAddress()),null);}catch(SecurityException e){reply(out,403,new JSONObject().put("error",e.getMessage()),null);}return;}
   if(method.equals("POST")&&path.equals("/api/pair/status")){try{String token=service.auth.poll(body.getString("pending"),socket.getInetAddress().getHostAddress());reply(out,200,new JSONObject().put("approved",token!=null),token==null?null:cookieName+"="+token+(tls?"; Secure":"")+"; HttpOnly; SameSite=Strict; Path=/api; Max-Age=2592000");}catch(SecurityException e){reply(out,403,new JSONObject().put("error",e.getMessage()),null);}return;}
   String token=null;for(String cookie:headers.getOrDefault("cookie","").split(";")){String value=cookie.trim();if(value.startsWith(cookieName+"="))token=value.substring(cookieName.length()+1);}String session=service.auth.authenticate(token);if(session==null){reply(out,401,new JSONObject().put("error","pair_required"),null);return;}
+  if(asleep){
+   if(method.equals("GET")&&path.equals("/api/state")){
+    reply(out,200,new JSONObject().put("standby",true).put("secure",true),null);return;
+   }
+   if(method.equals("POST")&&path.equals("/api/wake")&&live
+       &&service.getSharedPreferences("remote",0).getBoolean("enabled",false)&&service.auth.permit(session)){
+    service.sendBroadcast(new android.content.Intent("local.proskurnin.preview.WAKE_PANEL")
+        .setPackage("local.proskurnin.preview"),"local.proskurnin.permission.REMOTE_AI");
+    reply(out,200,new JSONObject().put("ok",true),null);return;
+   }
+   reply(out,403,new JSONObject().put("error","standby"),null);return;
+  }
   if(method.equals("GET")&&path.equals("/api/state")){JSONObject state=RemoteActions.state(service);if(!tls)state.remove("field");state.put("secure",tls);reply(out,200,state,null);return;}
   if(method.equals("GET")&&path.equals("/api/field")){reply(out,tls?200:403,tls?new JSONObject().put("field",TextInputService.state()):new JSONObject().put("error","https_required"),null);return;}
   if(method.equals("POST")&&path.equals("/api/logout")){service.auth.revoke(session);reply(out,200,new JSONObject().put("ok",true),cookieName+"=; "+(tls?"Secure; ":"")+"HttpOnly; SameSite=Strict; Path=/api; Max-Age=0");return;}

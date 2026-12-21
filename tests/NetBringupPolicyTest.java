@@ -36,6 +36,40 @@ public class NetBringupPolicyTest {
         check(fast.expected==500&&fast.progress(50)<1);
         fast.finish(290);
         check(!fast.visible(300));
+        check(NetBringupPolicy.usesHintArea(false,-1));
+        for(int a=0;a<=6;a++)check(NetBringupPolicy.usesHintArea(true,a)==(a==1));
+        NetBringupPolicy wifi=new NetBringupPolicy(0,new long[0][]);
+        wifi.update(0,0,true);
+        for(int i=1;i<=8;i++){
+            wifi.update(i*500,0,true);
+            check(Math.abs(wifi.progress(i*500)-i*500f/12000)<.001);
+        }
+        wifi.update(4100,3,true);
+        float high=wifi.progress(4150);
+        wifi.update(4200,1,true);
+        check(wifi.progress(4250)>=high);
+        float before=wifi.animatedProgress(4250);
+        wifi.update(4300,4,true);
+        for(long now=5100;now<=9000;now+=32){
+            float after=wifi.animatedProgress(now);
+            check(after>=before&&after-before<=.061f&&after<1);
+            before=after;
+        }
+        check(before>.95f);
+        NetBringupPolicy lan=new NetBringupPolicy(0,new long[0][]);
+        lan.transport(true,new long[][]{{500,0,500,2000,1000}});
+        check(lan.expected==4000);
+        check(NetBringupPolicy.wiredStage(false,"DISCONNECTED")==0);
+        check(NetBringupPolicy.wiredStage(false,"CONNECTING")==2);
+        check(NetBringupPolicy.wiredStage(false,"OBTAINING_IPADDR")==3);
+        check(NetBringupPolicy.wiredStage(true,"CONNECTED")==4);
+        lan.update(0,0,true);
+        check(lan.label(300).startsWith("Запуск LAN"));
+        lan.update(500,2,true);
+        lan.update(1000,3,true);
+        check(lan.label(1500).contains("LAN")&&Math.abs(lan.progress(1500)-.375f)<.001);
+        lan.update(3000,4,true);
+        check(java.util.Arrays.equals(lan.finish(4000),new long[]{500,0,500,2000,1000}));
         System.out.println("NetBringupPolicy: passed");
     }
 }
