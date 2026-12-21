@@ -53,7 +53,7 @@ final class WallpaperCatalog {
             line.setOnClickListener(v->{close();settings.seriesDetails(pack);});
         }
         dialog=new LauncherDialogs.Builder(owner).setTitle("Каталог фотосерий").setView(scroll)
-            .setNegativeButton("Назад",(d,n)->settings.choosePack()).setOnCancelListener(d->settings.choosePack()).create();
+            .setNegativeButton("Назад",null).create();
         dialog.setOnDismissListener(d->stop());dialog.show();
         body.getChildAt(1).requestFocus();
         images.execute(()->{

@@ -54,6 +54,7 @@ public class LocalWatchActivity extends VoiceActivity {
         search.setOnClickListener(v->description());
         status=label("Читаю историю…",14);status.setPadding(0,dp(7),0,dp(5));root.addView(status);
         list=new ListView(this);list.setDividerHeight(dp(4));list.setSelector(focusBackground());
+        LauncherDialogs.separateScrollbar(list,0,0,0);
         list.setDrawSelectorOnTop(false);
         list.setOnItemClickListener((parent,v,i,id)->details((WatchTimeline.Row)parent.getItemAtPosition(i)));
         root.addView(list,new LinearLayout.LayoutParams(-1,0,1));

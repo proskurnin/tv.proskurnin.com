@@ -20,8 +20,7 @@ final class SoundMenu {
         return p.getInt(KEYS[index], index==2 ? 23 : index==3 ? 8 : 0);
     }
 
-    static void show(MainActivity a) { show(a, 0); }
-    private static void show(MainActivity a, int focus) {
+    private static String status(MainActivity a) {
         SharedPreferences p=a.prefs;
         AudioManager audio=a.getSystemService(AudioManager.class);
         String status="Внешний или неопределённый выход";
@@ -34,7 +33,10 @@ final class SoundMenu {
             }
         } catch (RuntimeException ignored) { }
         if (HomeKeyService.current==null) status="Для ограничений нужна служба Home";
-        boolean dynamics=SberDynamics.supported(a);
+        return status;
+    }
+    private static String[] rows(MainActivity a, boolean dynamics) {
+        SharedPreferences p=a.prefs;
         String[] rows=new String[dynamics ? 9 : 8];
         rows[0]="Память громкости приложений · "+(p.getBoolean(AppVolume.ENABLED,false)?"вкл":"выкл");
         for (int i=0;i<KEYS.length;i++) {
@@ -44,15 +46,33 @@ final class SoundMenu {
         if (dynamics) rows[6]="Динамика фильма · "+SberDynamics.state();
         rows[rows.length-2]="Речь и перепады громкости";
         rows[rows.length-1]="Настройки звука телевизора";
-        AlertDialog menu=new LauncherDialogs.Builder(a).setTitle("Звук\n"+status)
-                .setItems(rows,(dialog,index)->{
+        return rows;
+    }
+    static void show(MainActivity a) {
+        boolean dynamics=SberDynamics.supported(a);
+        LauncherDialogs.Builder builder=new LauncherDialogs.Builder(a).setTitle("Звук\n"+status(a));
+        AlertDialog menu=builder.menu(()->rows(a,dynamics),(dialog,index)->{
                     if (index==0) AppVolume.menu(a);
                     else if (index<=5) choose(a,index-1);
                     else if (dynamics && index==6) dynamics(a);
-                    else if (index==rows.length-2) speech(a);
+                    else if (index==(dynamics?7:6)) speech(a);
                     else system(a);
                 }).setNegativeButton("Закрыть",null).show();
-        menu.getListView().setSelection(focus);
+        // Refresh the asynchronous effect state only while this screen is visible.
+        android.view.View decor=menu.getWindow().getDecorView();
+        Runnable update=new Runnable(){
+            public void run(){
+                if(!menu.isShowing() || !decor.hasWindowFocus())return;
+                builder.caption.setText("Звук\n"+status(a));
+                LauncherDialogs.refresh(menu);
+                decor.postDelayed(this,1000);
+            }
+        };
+        decor.getViewTreeObserver().addOnWindowFocusChangeListener(focused->{
+            decor.removeCallbacks(update);
+            if(focused)decor.post(update);
+        });
+        menu.setOnDismissListener(d->decor.removeCallbacks(update));
     }
 
     private static void choose(MainActivity a, int index) {
@@ -78,8 +98,7 @@ final class SoundMenu {
                     a.prefs.edit().putInt(KEYS[index],n).apply();
                     if (home!=null) home.configureVolume();
                     dialog.dismiss();
-                    show(a,index+1);
-                }).setNegativeButton("Отмена",(d,n)->show(a,index+1)).show();
+                }).setNegativeButton("Отмена",null).show();
     }
 
     private static void system(MainActivity a) {
@@ -117,6 +136,6 @@ final class SoundMenu {
         } else message+="\n\nПроверьте, есть ли в настройках ТВ выравнивание громкости или режим речи.";
         new LauncherDialogs.Builder(a).setTitle("Речь и перепады громкости").setMessage(message)
                 .setPositiveButton("К настройкам ТВ",(d,n)->system(a))
-                .setNegativeButton("Назад",(d,n)->show(a,SberDynamics.supported(a)?7:6)).show();
+                .setNegativeButton("Назад",null).show();
     }
 }

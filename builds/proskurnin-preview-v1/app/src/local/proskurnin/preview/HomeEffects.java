@@ -67,13 +67,12 @@ final class HomeEffects extends FrameLayout {
     void navigation(){if(ready()&&prefs.getBoolean("nav_sound",true))sounds.play(false);}
     private String state(String key){return prefs.getBoolean(key,true)?"вкл":"выкл";}
     void settings(){
-        new LauncherDialogs.Builder(home).setTitle("Эффекты и звуки").setItems(new String[]{
+        new LauncherDialogs.Builder(home).setTitle("Эффекты и звуки").menu(()->new String[]{
             "Звуки навигации: "+state("nav_sound"),"Новый подписчик YouTube"},(dialog,n)->{
             if(n==1){subscriberSettings();return;}
             String key="nav_sound";
             prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply();
             if(prefs.getBoolean(key,true))sounds.play(false);
-            settings();
         }).setNegativeButton("Назад",null).show();
     }
     private void reset(){
@@ -82,15 +81,15 @@ final class HomeEffects extends FrameLayout {
     }
     void counterChanged(){reset();}
     void subscriberSettings(){
-        new LauncherDialogs.Builder(home).setTitle("Новый подписчик YouTube").setItems(new String[]{
+        new LauncherDialogs.Builder(home).setTitle("Новый подписчик YouTube").menu(()->new String[]{
             "Публичные подписки: "+state("sub_enabled"),"Звук поздравления: "+state("sub_sound"),
             "Показать демо","Очистить историю уведомлений", "Как это работает"},(d,n)->{
             if(n<2){
                 String key=n==0?"sub_enabled":"sub_sound";
                 prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply();
                 if(n==0){reset();home.fetchYoutube();}
-                subscriberSettings();
             }else if(n==2){
+                home.closeMenus();
                 queue.addFirst(new SubscriberCard.Event("Алексей • Демо","",true));
                 postDelayed(pump,220);
             }else if(n==3){

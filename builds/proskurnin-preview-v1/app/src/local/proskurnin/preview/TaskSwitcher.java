@@ -53,8 +53,8 @@ final class TaskSwitcher {
         this.fromHome = fromHome;
         content = new LinearLayout(host);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(16), 0, dp(16), dp(12));
         ScrollView scroll = new ScrollView(host);
+        content.setPaddingRelative(dp(16), 0, Math.max(dp(16), LauncherDialogs.scrollGutter(scroll)), dp(12));
         scroll.addView(content);
         text("Загрузка недавних приложений…");
         Context theme = new android.view.ContextThemeWrapper(host, android.R.style.Theme_Material_Dialog_Alert);
@@ -109,10 +109,13 @@ final class TaskSwitcher {
         HorizontalScrollView strip = new HorizontalScrollView(host);
         strip.setFocusable(false);
         LinearLayout tiles = new LinearLayout(host);
+        // Reserve space inside the scrolling content, not below the scrollbar itself.
+        int gutter = LauncherDialogs.scrollGutter(strip);
+        tiles.setPadding(0, 0, 0, gutter);
         strip.addView(tiles);
         LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        if (!history.apps.isEmpty()) row.setMargins(0, dp(4), 0, dp(16));
+        if (!history.apps.isEmpty()) row.setMargins(0, dp(4), 0, Math.max(dp(6), dp(16) - gutter));
         content.addView(strip, row);
         if (history.apps.isEmpty()) text("Здесь появятся недавно открытые приложения");
         stopButton = button("Остановить…", () -> stop(selected));

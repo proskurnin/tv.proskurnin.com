@@ -37,36 +37,38 @@ final class PanelSleep {
         else Toast.makeText(a, "Сетевое ожидание недоступно", Toast.LENGTH_LONG).show();
     }
     static void menu(MainActivity a) {
-        final int generation = a.homeDialogs.generation();
-        new Thread(() -> {
-            boolean ready = "READY".equals(PowerControl.request("PING"));
-            a.runOnUiThread(() -> {
-                if (a.isFinishing() || a.isDestroyed() || generation != a.homeDialogs.generation()) return;
-                SharedPreferences p = prefs(a);
-                boolean enabled = enabled(a);
-                String period = LABELS[PanelSleepPolicy.index(p.getInt(TIMER, 0))];
-                String[] rows = {enabled ? "Сон с сетью сейчас" : "Сон с сетью недоступен",
-                        available(a) ? "Wi-Fi в режиме «Сон с сетью» — " + (enabled ? "вкл" : "выкл")
-                                : "Проверьте помощник панели и разрешение режима",
-                        ready ? "Полностью выключать через — " + period : "Помощник питания не установлен"};
-                new LauncherDialogs.Builder(a).setTitle("Сон и питание · долгий Power\nПроцессор не засыпает, расход энергии выше")
-                        .setItems(rows, (d, n) -> {
-                            if (n == 0 && enabled) enter(a);
-                            if (n == 1 && available(a)) {
-                                p.edit().putBoolean(KEEP, !enabled).apply();
-                                menu(a);
-                            }
-                            if (n == 2 && ready) choose(a, p);
-                        }).setNegativeButton("Назад", null).show();
+        SharedPreferences p=prefs(a);
+        final Boolean[] ready={null};
+        android.app.AlertDialog menu=new LauncherDialogs.Builder(a)
+            .setTitle("Сон и питание · долгий Power\nПроцессор не засыпает, расход энергии выше")
+            .menu(()->{
+                String period=LABELS[PanelSleepPolicy.index(p.getInt(TIMER,0))];
+                return new String[]{
+                    enabled(a) ? "Сон с сетью сейчас" : "Сон с сетью недоступен",
+                    available(a) ? "Wi-Fi в режиме «Сон с сетью» — "+(enabled(a)?"вкл":"выкл")
+                                 : "Проверьте помощник панели и разрешение режима",
+                    ready[0]==null ? "Проверка таймера…" : ready[0] ? "Полностью выключать через — "+period
+                                                                    : "Помощник питания не установлен"};
+            },(d,n)->{
+                if(n==0 && enabled(a)) { a.closeMenus(); enter(a); }
+                if(n==1 && available(a)) p.edit().putBoolean(KEEP,!enabled(a)).apply();
+                if(n==2 && Boolean.TRUE.equals(ready[0])) choose(a,p);
+            }).setNegativeButton("Назад",null).show();
+        new Thread(()->{
+            boolean available="READY".equals(PowerControl.request("PING"));
+            a.runOnUiThread(()->{
+                if(!menu.isShowing() || a.isFinishing() || a.isDestroyed())return;
+                ready[0]=available;
+                LauncherDialogs.refresh(menu);
             });
-        }, "power-check").start();
+        },"power-check").start();
     }
     private static void choose(MainActivity a, SharedPreferences p) {
         new LauncherDialogs.Builder(a).setTitle("Полное выключение в режиме «Сон с сетью»")
-                .setItems(LABELS, (d, i) -> {
+                .menu(()->LABELS, (d, i) -> {
                     if (i == 0) {
                         p.edit().putInt(TIMER, 0).apply();
-                        menu(a);
+                        d.dismiss();
                         return;
                     }
                     new LauncherDialogs.Builder(a).setTitle("Выключение через " + LABELS[i])
@@ -74,7 +76,7 @@ final class PanelSleep {
                             .setNegativeButton("Отмена", null)
                             .setPositiveButton("Включить таймер", (dialog, which) -> {
                                 p.edit().putInt(TIMER, PanelSleepPolicy.MINUTES[i]).apply();
-                                menu(a);
+                                d.dismiss();
                             }).show();
                 }).setNegativeButton("Отмена", null).show();
     }

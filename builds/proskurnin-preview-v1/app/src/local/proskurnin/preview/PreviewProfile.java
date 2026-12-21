@@ -25,7 +25,7 @@ final class PreviewProfile {
   e.apply();
  }
  static void settings(MainActivity a){
-  new LauncherDialogs.Builder(a).setCustomTitle(a.versionTitle("Предпросмотр Xiaomi")).setItems(new String[]{"Фон лаунчера","Приложения главного экрана","Погода · Москва","Часы: "+(a.prefs.getBoolean("clock24",true)?"24 часа":"12 часов"),"Графики валют: "+(a.prefs.getBoolean("rates_chart",true)?"вкл":"выкл"),"Цветные подложки: "+(a.prefs.getBoolean("app_tints",true)?"вкл":"выкл"),"Открыть штатный главный экран","О предпросмотре","Счётчик YouTube","Что посмотрим?","Давайте поговорим","Значок AI: "+(a.prefs.getBoolean("ai_enabled",true)?"вкл":"выкл")},(d,n)->{
+  new LauncherDialogs.Builder(a).setCustomTitle(a.versionTitle("Предпросмотр Xiaomi")).menu(()->new String[]{"Фон лаунчера","Приложения главного экрана","Погода · Москва","Часы: "+(a.prefs.getBoolean("clock24",true)?"24 часа":"12 часов"),"Графики валют: "+(a.prefs.getBoolean("rates_chart",true)?"вкл":"выкл"),"Цветные подложки: "+(a.prefs.getBoolean("app_tints",true)?"вкл":"выкл"),"Открыть штатный главный экран","О предпросмотре","Счётчик YouTube","Что посмотрим?","Давайте поговорим","Значок AI: "+(a.prefs.getBoolean("ai_enabled",true)?"вкл":"выкл")},(d,n)->{
    if(n==0)a.backgroundSettings();
    else if(n==1)a.chooseFavoriteSlot();
    else if(n==2)a.weatherSettings();

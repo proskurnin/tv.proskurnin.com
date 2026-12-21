@@ -179,22 +179,26 @@ final class AppVolume extends BroadcastReceiver {
     }
 
     static void menu(MainActivity a) {
-        boolean enabled=a.prefs.getBoolean(ENABLED,false);
-        new LauncherDialogs.Builder(a).setTitle("Громкость приложений")
+        android.app.AlertDialog dialog=new LauncherDialogs.Builder(a).setTitle("Громкость приложений")
             .setMessage("Для динамиков ТВ. Уровень на границе ограничения не запоминается. Служба Home определяет приложение по имени пакета без чтения экрана. Настройте громкость в YouTube и каждом кинотеатре. При возврате звук станет тише сразу, громче — постепенно. Уровни хранятся на этом ТВ.")
-            .setPositiveButton(enabled?"Выключить":"Включить",(d,n)->{
-                HomeKeyService home=HomeKeyService.current;
-                if (!enabled && home==null) {
-                    Toast.makeText(a,"Сначала включите службу кнопки Home",Toast.LENGTH_LONG).show();
-                    return;
-                }
-                a.prefs.edit().putBoolean(ENABLED,!enabled).apply();
-                if (home!=null) home.configureVolume();
-            })
-            .setNeutralButton("Забыть уровни",(d,n)->new LauncherDialogs.Builder(a)
-                .setTitle("Удалить сохранённые уровни громкости?")
-                .setPositiveButton("Удалить",(dialog,which)->a.getSharedPreferences("speaker_levels",0).edit().clear().apply())
-                .setNegativeButton("Отмена",null).show())
-            .setNegativeButton("Закрыть",null).show();
+            .setPositiveButton(a.prefs.getBoolean(ENABLED,false)?"Выключить":"Включить",null)
+            .setNeutralButton("Забыть уровни",null)
+            .setNegativeButton("Назад",null).show();
+        android.widget.Button toggle=dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        toggle.setOnClickListener(v->{
+            boolean enabled=a.prefs.getBoolean(ENABLED,false);
+            HomeKeyService home=HomeKeyService.current;
+            if (!enabled && home==null) {
+                Toast.makeText(a,"Сначала включите службу кнопки Home",Toast.LENGTH_LONG).show();
+                return;
+            }
+            a.prefs.edit().putBoolean(ENABLED,!enabled).apply();
+            if (home!=null) home.configureVolume();
+            toggle.setText(enabled?"Включить":"Выключить");
+        });
+        dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener(v->
+            new LauncherDialogs.Builder(a).setTitle("Удалить сохранённые уровни громкости?")
+                .setPositiveButton("Удалить",(d,which)->a.getSharedPreferences("speaker_levels",0).edit().clear().apply())
+                .setNegativeButton("Отмена",null).show());
     }
 }

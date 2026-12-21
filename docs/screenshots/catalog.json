@@ -885,6 +885,36 @@
       "expected": [],
       "forbidden": [],
       "masks": []
+    },
+    {
+      "id": "settings-return-focus",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Настройки 1.72 после возврата из «Звук» · фокус на строке «Звук», без изменения параметров",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "settings-scroll-gap",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Вертикальная полоса рядом с выбранной строкой меню · Sber 1.72.1",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "tasks-scroll-gap",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Горизонтальная полоса под выбранной карточкой, только синтетическая история · Sber 1.72.1",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
     }
   ]
 }
