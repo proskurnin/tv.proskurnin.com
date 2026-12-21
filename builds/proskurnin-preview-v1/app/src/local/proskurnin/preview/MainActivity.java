@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
  protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==REQUEST_UNINSTALL){h.postDelayed(()->{if(active)refreshApps();},500);if(result==RESULT_OK)Toast.makeText(this,"Список приложений обновлён",0).show();return;}if(request==41&&result==RESULT_OK&&data!=null){String name=data.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME);if(name!=null&&!name.isEmpty()){prefs.edit().putString("google_account",name).apply();openAccount(name);}}}
  void dreamSettings(){openIntent(new Intent().setComponent(new ComponentName("com.android.tv.settings","com.android.tv.settings.device.display.daydream.DaydreamActivity")));}
  void startChosenDream(){if(UniversalProfile.enabled(this)){dreamSettings();return;}String chosen=android.provider.Settings.Secure.getString(getContentResolver(),"screensaver_components");boolean valid=false;if(chosen!=null)for(String item:chosen.split(",")){try{ComponentName component=ComponentName.unflattenFromString(item.trim());if(component==null)continue;android.content.pm.ServiceInfo info=getPackageManager().getServiceInfo(component,0);if(info.enabled&&info.applicationInfo.enabled&&"android.permission.BIND_DREAM_SERVICE".equals(info.permission)){valid=true;break;}}catch(Exception ignored){}}if(!valid){Toast.makeText(this,"Выбранная заставка недоступна. Выберите установленную.",Toast.LENGTH_LONG).show();dreamSettings();return;}openIntent(new Intent().setComponent(new ComponentName("com.android.systemui","com.android.systemui.Somnambulator")));}
- void dreamMenu(){new LauncherDialogs.Builder(this).setTitle("Заставка").menu(()->new String[]{UniversalProfile.enabled(this)?"Предпросмотр в настройках Android":"Запустить выбранную заставку","Выбрать заставку и таймер","Кэш видео · 5 роликов / 300 МБ"},(d,n)->{if(n==0)startChosenDream();else if(n==1)dreamSettings();else startActivity(new Intent(this,DreamCacheActivity.class));}).setNegativeButton("Закрыть",null).show();}
+ void dreamMenu(){new LauncherDialogs.Builder(this).setTitle("Заставка").menu(()->new String[]{"Предпросмотр заставки","Выбрать заставку и таймер","Кэш видео · 5 роликов / 300 МБ"},(d,n)->{if(n==0)startChosenDream();else if(n==1)dreamSettings();else startActivity(new Intent(this,DreamCacheActivity.class));}).setNegativeButton("Закрыть",null).show();}
  void sources(){if(PreviewProfile.enabled(this)||UniversalProfile.enabled(this)){PreviewProfile.sources(this);return;}Intent i=new Intent("com.android.tv.action.VIEW_INPUTS").setPackage("com.mediatek.wwtv.tvcenter");if(i.resolveActivity(getPackageManager())==null)i.setPackage(null);openIntent(i);}
  void weatherSettings(){new LauncherDialogs.Builder(this).setTitle("Погода · Москва").menu(()->new String[]{"Обновить сейчас","Сервер погоды: "+(prefs.getBoolean("weather_server",true)?"вкл":"выкл"),"Источники и обновление"},(d,n)->{if(n==0){weatherAt=-1;fetchWeather();}else if(n==1){prefs.edit().putBoolean("weather_server",!prefs.getBoolean("weather_server",true)).apply();weatherGeneration++;weatherAt=-1;if(!weatherBusy)fetchWeather();}else new LauncherDialogs.Builder(this).setTitle("Источники погоды").setMessage("Open-Meteo → wttr.in\nОбновление каждые 30 минут. При сбое показываются сохранённые данные с пометкой.\n\nСервер помогает получить данные, если источник недоступен напрямую. При выключении остаются только прямые запросы.\n\nopen-meteo.com · wttr.in").setPositiveButton("Закрыть",null).show();}).setNegativeButton("Закрыть",null).show();}
  boolean showConnecting(){
@@ -237,17 +237,14 @@ public class MainActivity extends Activity {
  }else if(action==3)profile();else if(action==4)toggleVpn();else if(action==5)startActivity(new Intent(this,MovieActivity.class));else rootSettings();}
  void rootSettings(){
   final boolean universal=UniversalProfile.enabled(this);
-  new LauncherDialogs.Builder(this).setCustomTitle(versionTitle(universal?"Настройки · Universal":"Настройки"))
+  new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Настройки"))
    .menu(()->{
-    ArrayList<String> rows=new ArrayList<>(Arrays.asList(
+    return new String[]{
      "Настройки телевизора","Оформление экрана","Погода и поставщики",
      "Кнопка VPN: "+settingState("vpn_button",true),"Приложения главного экрана","Счётчик YouTube",
      "AI-подбор: "+settingState("ai_enabled",true),"Кнопка помощника: "+settingState("voice_key_enabled",!universal),
      "Диалог с AI","Заставка","Пульт с телефона","Кнопки приложений на пульте",
-     universal?"Открыть меню питания Android":"Меню питания Proskurnin: "+settingState("power_menu",false),
-     "Звук","Сон и питание"));
-    if(universal)rows.add("Дополнительно · Universal");
-    return rows.toArray(new String[0]);
+     "Меню питания","Звук","Сон и питание","Дополнительно"};
    },(d,n)->{
     switch(n){
      case 0:openIntent(new Intent("android.settings.SETTINGS"));break;
@@ -264,14 +261,66 @@ public class MainActivity extends Activity {
      case 9:dreamMenu();break;
      case 10:openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));break;
      case 11:startActivity(new Intent(this,AppKeySettingsActivity.class));break;
-     case 12:if(universal)UniversalProfile.powerDialog(this);else togglePowerMenu(d);break;
+     case 12:powerSettings();break;
      case 13:SoundMenu.show(this);break;
-     case 14:if(PanelSleep.supported(this))PanelSleep.menu(this);else UniversalProfile.sleep(this);break;
-     case 15:UniversalProfile.extras(this);break;
+     case 14:PanelSleep.menu(this);break;
+     case 15:extraSettings();break;
     }
    }).setNegativeButton("Закрыть",null).show();
  }
  String settingState(String key,boolean fallback){return prefs.getBoolean(key,fallback)?"вкл":"выкл";}
+ void powerSettings(){
+  boolean universal=UniversalProfile.enabled(this);
+  new LauncherDialogs.Builder(this).setTitle("Меню питания")
+   .menu(()->new String[]{"Открыть меню питания",
+    "Удержание Power · "+(universal?"меню телевизора":prefs.getBoolean("power_menu",false)?"Proskurnin":"меню телевизора")},
+    (d,n)->{
+     if(n==0){
+      if(!universal && prefs.getBoolean("power_menu",false))startActivity(new Intent(this,PowerMenuActivity.class));
+      else UniversalProfile.powerDialog(this);
+     }else if(!universal)togglePowerMenu(d);
+     else new LauncherDialogs.Builder(this).setTitle("Удержание Power")
+      .setMessage("Кнопкой Power управляет телевизор. Для сна с Wi-Fi откройте «Сон и питание» в настройках лаунчера.")
+      .setNegativeButton("Назад",null).show();
+    }).setNegativeButton("Назад",null).show();
+ }
+ void previousHome(){
+  if(UniversalProfile.enabled(this))UniversalProfile.otherHome(this);
+  else openIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    .setComponent(new ComponentName("com.google.android.tvlauncher","com.google.android.tvlauncher.MainActivity"))
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+ }
+ void extraSettings(){
+  boolean universal=UniversalProfile.enabled(this);
+  boolean manualBoot=!universal&&!nativeHome();
+  new LauncherDialogs.Builder(this).setTitle("Дополнительно").menu(()->{
+   ArrayList<String> items=new ArrayList<>(Arrays.asList("Подключение API","Возможности телевизора",
+     "Выбор главного экрана Android","Открыть прежний главный экран","Службы кнопок",
+     "Что посмотрим?","Фон лаунчера"));
+   items.add("Резервный автозапуск · "+(manualBoot?settingState("boot_home",true):"управляет ТВ"));
+   return items.toArray(new String[0]);
+  },(d,n)->{
+   switch(n){
+    case 0:if(universal)UniversalProfile.configure(this);
+     else new LauncherDialogs.Builder(this).setTitle("Подключение API")
+      .setMessage("В этой сборке подключение настраивается при установке. Статус — "+UniversalProfile.apiStatus(this)+".")
+      .setNegativeButton("Назад",null).show();
+     break;
+    case 1:UniversalProfile.capabilities(this);break;
+    case 2:openIntent(new Intent("android.settings.HOME_SETTINGS"));break;
+    case 3:previousHome();break;
+    case 4:openIntent(new Intent("android.settings.ACCESSIBILITY_SETTINGS"));break;
+    case 5:startActivity(new Intent(this,MovieActivity.class));break;
+    case 6:backgroundSettings();break;
+    case 7:
+     if(manualBoot)prefs.edit().putBoolean("boot_home",!prefs.getBoolean("boot_home",true)).apply();
+     else new LauncherDialogs.Builder(this).setTitle("Резервный автозапуск")
+      .setMessage(universal?"На этом ТВ запуском главного экрана управляют Android и служба Home.":"Главный экран запускается через HomeRouter. Отдельный автозапуск не требуется.")
+      .setNegativeButton("Назад",null).show();
+     break;
+   }
+  }).setNegativeButton("Назад",null).show();
+ }
  void togglePowerMenu(DialogInterface d){
   if(prefs.getBoolean("power_menu",false)){prefs.edit().putBoolean("power_menu",false).apply();}else new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{if(!((AlertDialog)d).isShowing())return;if(ready)prefs.edit().putBoolean("power_menu",true).apply();LauncherDialogs.refresh(d);Toast.makeText(this,ready?"Меню питания включено":"Помощник питания не установлен или недоступен",1).show();});}).start();
  }
@@ -491,13 +540,10 @@ public class MainActivity extends Activity {
   rootSettings();
  }
  void appearance(){
-  final boolean universal=UniversalProfile.enabled(this);
-  final boolean nativeLauncher=universal||nativeHome();
-  final int chartIndex=nativeLauncher?4:6;
+  final int chartIndex=4;
   final int tintIndex=chartIndex+1,shineIndex=chartIndex+2,effectsIndex=chartIndex+3,currencyIndex=chartIndex+4;
   new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Оформление экрана")).menu(()->{
   ArrayList<String> items=new ArrayList<>(Arrays.asList("Новое оформление: "+(prefs.getBoolean("design",true)?"вкл":"выкл"),"Фон лаунчера: "+(prefs.getBoolean("background",true)?BackgroundSettings.packName(prefs):"однотонный"),"Часы: "+(prefs.getBoolean("clock24",true)?"24 часа":"12 часов"),"Открыть прежний главный экран"));
-  if(!nativeLauncher){items.add("Резервный автозапуск: "+(prefs.getBoolean("boot_home",true)?"вкл":"выкл"));items.add("Обработка кнопки Home");}
   items.add("Графики валют за 7 дней: "+(prefs.getBoolean("rates_chart",true)?"вкл":"выкл"));
   items.add("Цветные подложки приложений: "+(prefs.getBoolean("app_tints",true)?"вкл":"выкл"));
   items.add("Блик на баннерах: "+(prefs.getBoolean("banner_shine",true)?"вкл":"выкл"));
@@ -511,9 +557,7 @@ public class MainActivity extends Activity {
    if(n==shineIndex){prefs.edit().putBoolean("banner_shine",!prefs.getBoolean("banner_shine",true)).apply();screen.stopShine();screen.invalidate();return;}
    if(n==tintIndex){prefs.edit().putBoolean("app_tints",!prefs.getBoolean("app_tints",true)).apply();screen.invalidate();return;}
    if(n==chartIndex){prefs.edit().putBoolean("rates_chart",!prefs.getBoolean("rates_chart",true)).apply();ratesAttempt=-1;fetchRates();screen.invalidate();return;}
-   if(n==3){if(universal){UniversalProfile.otherHome(this);return;}openIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(new ComponentName("com.google.android.tvlauncher","com.google.android.tvlauncher.MainActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
-   if(n==4){prefs.edit().putBoolean("boot_home",!prefs.getBoolean("boot_home",true)).apply();return;}
-   if(n==5){openIntent(new Intent("android.settings.ACCESSIBILITY_SETTINGS"));return;}
+   if(n==3){previousHome();return;}
    String key=n==0?"design":n==1?"background":"clock24";prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply();generation++;period="";updateTime();loadBackground();screen.invalidate();
   }).setNegativeButton("Закрыть",null).show();
  }

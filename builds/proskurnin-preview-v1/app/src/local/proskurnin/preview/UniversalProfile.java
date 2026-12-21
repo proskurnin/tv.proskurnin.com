@@ -30,32 +30,20 @@ final class UniversalProfile {
   if(r!=null){try{c.getSharedPreferences("preview",0).edit().putBoolean("stock_home_session",true).apply();c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(new ComponentName(r.activityInfo.packageName,r.activityInfo.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}catch(Exception ignored){c.getSharedPreferences("preview",0).edit().putBoolean("stock_home_session",false).apply();}}
   try{c.startActivity(new Intent("android.settings.HOME_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception e){Toast.makeText(c,"Откройте выбор главного экрана в настройках ТВ",1).show();}
  }
- static void extras(MainActivity a){
-  new LauncherDialogs.Builder(a).setTitle("Дополнительно · Universal").menu(()->new String[]{
-   "Подключение API","Возможности телевизора","Выбор главного экрана Android","Открыть другой Home",
-   "Службы кнопок (по желанию)","Что посмотрим?","Фон лаунчера"},(d,n)->{
-    switch(n){
-     case 0:configure(a);break;
-     case 1:capabilities(a);break;
-     case 2:a.openIntent(new Intent("android.settings.HOME_SETTINGS"));break;
-     case 3:otherHome(a);break;
-     case 4:a.openIntent(new Intent("android.settings.ACCESSIBILITY_SETTINGS"));break;
-     case 5:a.startActivity(new Intent(a,MovieActivity.class));break;
-     case 6:a.backgroundSettings();break;
-    }
-   }).setNegativeButton("Назад",null).show();
- }
  static void powerDialog(MainActivity a){
   HomeKeyService service=HomeKeyService.current;
   if(service!=null && service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG))return;
   Toast.makeText(a,"Меню Android недоступно. Используйте Power на пульте.",Toast.LENGTH_LONG).show();
  }
- static void sleep(MainActivity a){
-  if(NinoPanelActivity.supported(a)){NinoPanelActivity.menu(a);return;}
+ static void sleepUnavailable(MainActivity a){
   new LauncherDialogs.Builder(a).setTitle("Сон и питание")
    .setMessage("Сон с сетью недоступен на этой модели. Обычным сном и таймерами управляет телевизор.")
    .setPositiveButton("Настройки телевизора",(d,n)->a.openIntent(new Intent("android.settings.SETTINGS")))
    .setNegativeButton("Назад",null).show();
+ }
+ static String apiStatus(Context c){
+  try{return ApiClient.privateJson(c,"api-client.json").getString("token").isEmpty()?"не настроено":"настроено";}
+  catch(Exception e){return "не настроено";}
  }
  static void capabilities(MainActivity a){StringBuilder s=new StringBuilder("Android "+android.os.Build.VERSION.RELEASE+" · API "+android.os.Build.VERSION.SDK_INT+"\nRoot для лаунчера не требуется.\n");
   s.append("CPU: ").append(android.os.Build.HARDWARE).append(" · доступно ядер: ").append(Runtime.getRuntime().availableProcessors()).append("\nABI: ").append(android.text.TextUtils.join(", ",android.os.Build.SUPPORTED_ABIS)).append("\n");
@@ -63,7 +51,8 @@ final class UniversalProfile {
   s.append("Распознавание речи: ").append(android.speech.SpeechRecognizer.isRecognitionAvailable(a)?"служба найдена (микрофон проверяется отдельно)":"нет доступной службы").append("\n");
   try{s.append("TV Input: ").append(((android.media.tv.TvInputManager)a.getSystemService(Context.TV_INPUT_SERVICE)).getTvInputList().size()).append("\n");}catch(Exception e){s.append("TV Input недоступен\n");}
   s.append("Системная заставка: ").append(new Intent("android.settings.DREAM_SETTINGS").resolveActivity(a.getPackageManager())!=null?"настройки доступны":"используйте настройки производителя").append("\n");
-  s.append("API: ").append(PreviewProfile.configured(a)?"настроен; сеть проверяется запросом":"не настроен").append("\n\nАппаратный Home/голос, сон и 4K зависят от прошивки. Службы доступности включаются вручную. Питание остаётся системным. VPN: открытие приложения и фактический индикатор, без универсальной команды переключения.");
+  s.append("API · ").append(apiStatus(a)).append("\n\nРабота кнопок, звука и сна зависит от прошивки. Параметры доступны в разделах «Меню питания», «Звук» и «Сон и питание».");
+
   new LauncherDialogs.Builder(a).setTitle("Возможности").setMessage(s.toString()).setPositiveButton("Закрыть",null).show();
  }
  static void configure(MainActivity a){LinearLayout box=new LinearLayout(a);box.setOrientation(1);box.setPadding(24,12,24,12);EditText url=new EditText(a),api=new EditText(a),weather=new EditText(a);url.setHint("https://ваш-сервер/tv-api/v1/");url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);api.setHint("Токен устройства · API");weather.setHint("Токен устройства · погода");for(EditText v:new EditText[]{url,api,weather}){v.setSingleLine(true);box.addView(v);}api.setInputType(129);weather.setInputType(129);

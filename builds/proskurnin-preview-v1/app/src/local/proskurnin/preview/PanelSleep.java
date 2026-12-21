@@ -31,34 +31,64 @@ final class PanelSleep {
         else Toast.makeText(a, "Сетевое ожидание недоступно", Toast.LENGTH_LONG).show();
     }
     static void menu(MainActivity a) {
+        boolean nino=NinoPanelActivity.supported(a);
+        if(!nino && !supported(a)){UniversalProfile.sleepUnavailable(a);return;}
         SharedPreferences p=prefs(a);
+        String timer=nino?NinoPanelActivity.TIMER:TIMER;
+        String keep=nino?NinoPanelActivity.KEEP:KEEP;
         final Boolean[] ready={null};
-        android.app.AlertDialog menu=new LauncherDialogs.Builder(a)
-            .setTitle("Сон и питание · долгий Power\nПроцессор не засыпает, расход энергии выше")
+        android.app.AlertDialog menu=new LauncherDialogs.Builder(a).setTitle("Сон и питание")
             .menu(()->{
-                String period=LABELS[PanelSleepPolicy.index(p.getInt(TIMER,0))];
+                boolean on=nino?NinoPanelActivity.enabled(a):enabled(a);
+                boolean installed=nino?NinoPanelActivity.available(a):available(a);
+                String duration=ready[0]==null?"проверка…":ready[0]?period(p.getInt(timer,0)):"помощник недоступен";
                 return new String[]{
-                    enabled(a) ? "Сон с сетью сейчас" : "Сон с сетью недоступен",
-                    available(a) ? "Wi-Fi в режиме «Сон с сетью» — "+(enabled(a)?"вкл":"выкл")
-                                 : "Проверьте помощник панели и разрешение режима",
-                    ready[0]==null ? "Проверка таймера…" : ready[0] ? "Полностью выключать через — "+period
-                                                                    : "Помощник питания не установлен"};
+                    on?"Сон с сетью сейчас":"Сон с сетью · как включить",
+                    "Wi-Fi в режиме «Сон с сетью» — "+(!installed?"нужен помощник":on?"вкл":"выкл"),
+                    "Полностью выключать через — "+duration,
+                    "Заставка и сон телевизора"};
             },(d,n)->{
-                if(n==0 && enabled(a)) { a.closeMenus(); enter(a); }
-                if(n==1 && available(a)) p.edit().putBoolean(KEEP,!enabled(a)).apply();
-                if(n==2 && Boolean.TRUE.equals(ready[0])) choose(a,p);
+                if(n==3){a.dreamSettings();return;}
+                if(n==2){
+                    if(Boolean.TRUE.equals(ready[0]))choose(a,p,timer);
+                    else Toast.makeText(a,ready[0]==null?"Идёт проверка таймера":"Проверьте подключение помощника питания",Toast.LENGTH_LONG).show();
+                    return;
+                }
+                boolean installed=nino?NinoPanelActivity.available(a):available(a);
+                boolean on=nino?NinoPanelActivity.enabled(a):enabled(a);
+                if(n==1 && installed){p.edit().putBoolean(keep,!on).apply();return;}
+                if(!on){
+                    new LauncherDialogs.Builder(a).setTitle("Сон с сетью")
+                        .setMessage(installed?"Включите Wi-Fi в этом разделе, затем выберите «Сон с сетью сейчас»."
+                                :"Для отключения подсветки проверьте помощник панели и разрешение режима на этом ТВ.")
+                        .setNegativeButton("Назад",null).show();
+                    return;
+                }
+                int minutes=p.getInt(timer,0);
+                if(minutes!=0 && !Boolean.TRUE.equals(ready[0])){
+                    Toast.makeText(a,"Проверьте доступность таймера перед входом в сон",Toast.LENGTH_LONG).show();
+                    return;
+                }
+                String wake=!nino && SberRemotePower.configured(a)?"Для выхода нажмите Power.":"Для выхода нажмите OK или «Назад».";
+                new LauncherDialogs.Builder(a).setTitle("Сон с сетью")
+                    .setMessage("Экран погаснет, Android и Wi-Fi продолжат работать. Расход энергии выше. "+wake+"\nПолное выключение — "+period(minutes))
+                    .setNegativeButton("Отмена",null)
+                    .setPositiveButton("Погасить экран",(dialog,which)->{
+                        a.closeMenus();
+                        if(nino)a.startActivity(new Intent(a,NinoPanelActivity.class));
+                        else enter(a);
+                    }).show();
             }).setNegativeButton("Назад",null).show();
         new Thread(()->{
-            boolean available="READY".equals(PowerControl.request("PING"));
+            boolean ok=nino?NinoPanelActivity.ready(a):"READY".equals(PowerControl.request("PING"));
             a.runOnUiThread(()->{
                 if(!menu.isShowing() || a.isFinishing() || a.isDestroyed())return;
-                ready[0]=available;
+                ready[0]=ok;
                 LauncherDialogs.refresh(menu);
             });
         },"power-check").start();
     }
     static String period(int minutes) {return LABELS[PanelSleepPolicy.index(minutes)];}
-    static void choose(MainActivity a, SharedPreferences p) {choose(a,p,TIMER);}
     static void choose(MainActivity a, SharedPreferences p,String key) {
         new LauncherDialogs.Builder(a).setTitle("Полное выключение в режиме «Сон с сетью»")
                 .menu(()->LABELS, (d, i) -> {

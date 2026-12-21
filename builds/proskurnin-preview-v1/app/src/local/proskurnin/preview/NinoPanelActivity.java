@@ -13,7 +13,7 @@ import android.widget.*;
 /** Xiaomi panel only. Never intercept Power or request system sleep. */
 public final class NinoPanelActivity extends Activity implements ServiceConnection {
     private static final String HELPER="local.proskurnin.ninopanel";
-    private static final String KEEP="nino_keep_wifi";
+    static final String KEEP="nino_keep_wifi";
     static boolean supported(Context c) {
         return UniversalProfile.enabled(c) && "MiTV-MSSP1".equals(Build.MODEL)
                 && "nino".equals(Build.DEVICE) && "5925".equals(Build.VERSION.INCREMENTAL);
@@ -23,67 +23,17 @@ public final class NinoPanelActivity extends Activity implements ServiceConnecti
         return supported(c) && pm.checkSignatures(c.getPackageName(),HELPER)==PackageManager.SIGNATURE_MATCH
                 && pm.checkPermission("android.permission.WRITE_SECURE_SETTINGS",HELPER)==PackageManager.PERMISSION_GRANTED;
     }
-    private static boolean enabled(Context c) {
+    static boolean enabled(Context c) {
         return available(c) && PanelSleep.prefs(c).getBoolean(KEEP,false);
     }
-    private static final String TIMER="nino_poweroff_minutes";
-    private static boolean ready(Context c){
+    static final String TIMER="nino_poweroff_minutes";
+    static boolean ready(Context c){
         try{
             if(!available(c))return false;
             Bundle result=c.getContentResolver().call(android.net.Uri.parse("content://"+HELPER+".status"),"ready",null,null);
             return result!=null && result.getBoolean("ready",false);
         }catch(RuntimeException missing){return false;}
     }
-    static void menu(MainActivity a) {
-        final Boolean[] power={null};
-        android.app.AlertDialog menu=new LauncherDialogs.Builder(a).setTitle("Сон и питание · Xiaomi")
-                .menu(()->new String[]{
-                    enabled(a)?"Сон с сетью сейчас":"Сон с сетью · как включить",
-                    available(a)?"Wi-Fi в режиме «Сон с сетью» — "+(enabled(a)?"вкл":"выкл")
-                            :"Для сна с Wi-Fi нужен помощник Xiaomi",
-                    power[0]==null?"Полное выключение · проверка…":power[0]?
-                        "Полностью выключать через — "+PanelSleep.period(a.prefs.getInt(TIMER,0)):
-                        "Полное выключение · помощник недоступен",
-                    "Заставка и сон телевизора"},(d,n)->{
-                    if(n==2){
-                        if(Boolean.TRUE.equals(power[0]))PanelSleep.choose(a,a.prefs,TIMER);
-                        else Toast.makeText(a,"Проверьте подключение помощника питания Xiaomi",Toast.LENGTH_LONG).show();
-                    }else if(n==3){
-                        a.openIntent(new Intent().setClassName("com.android.tv.settings",
-                                "com.android.tv.settings.device.display.daydream.DaydreamActivity"));
-                    }else if(n==1 && available(a)){
-                        a.prefs.edit().putBoolean(KEEP,!enabled(a)).apply();
-                    }else if(n==0 && enabled(a)){
-                        int duration=a.prefs.getInt(TIMER,0);
-                        if(duration!=0 && !Boolean.TRUE.equals(power[0])){
-                            Toast.makeText(a,"Таймер недоступен. Проверьте помощник питания.",Toast.LENGTH_LONG).show();
-                            return;
-                        }
-                        new LauncherDialogs.Builder(a).setTitle("Сон с сетью")
-                                .setMessage("Экран погаснет, Android и Wi-Fi продолжат работать. Расход энергии выше. Для выхода нажмите OK или «Назад». Power включает обычный режим сна.\nПолное выключение — "+PanelSleep.period(duration))
-                                .setNegativeButton("Отмена",null)
-                                .setPositiveButton("Погасить экран",(dialog,which)->{
-                                    a.closeMenus();
-                                    a.startActivity(new Intent(a,NinoPanelActivity.class));
-                                }).show();
-                    }else{
-                        new LauncherDialogs.Builder(a).setTitle("Сон с сетью")
-                                .setMessage(available(a)?"Включите Wi-Fi в этом разделе, затем выберите «Сон с сетью сейчас». Кнопка Power работает как обычно."
-                                    :"Для отключения подсветки нужен отдельный помощник панели Xiaomi с системным разрешением. Обычный сон телевизора может отключить Wi-Fi.")
-                                .setNegativeButton("Назад",null).show();
-                    }
-                }).setNegativeButton("Назад",null).show();
-        new Thread(()->{
-            boolean ok=ready(a);
-            a.runOnUiThread(()->{
-                if(menu.isShowing() && !a.isDestroyed()){
-                    power[0]=ok;
-                    LauncherDialogs.refresh(menu);
-                }
-            });
-        },"nino-power-check").start();
-    }
-
     private int minutes;
     private long deadline,lastAck;
     private boolean bound, registered, entered;

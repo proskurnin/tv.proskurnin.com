@@ -935,6 +935,16 @@
       "expected": [],
       "forbidden": [],
       "masks": []
+    },
+    {
+      "id": "settings-shared-174",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Sber 1.74 · нижние четыре пункта настроек с фокусом на «Звуке»",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
     }
   ]
 }

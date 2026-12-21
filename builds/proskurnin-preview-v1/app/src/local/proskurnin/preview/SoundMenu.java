@@ -37,13 +37,13 @@ final class SoundMenu {
     }
     private static String[] rows(MainActivity a, boolean dynamics) {
         SharedPreferences p=a.prefs;
-        String[] rows=new String[dynamics ? 9 : 8];
+        String[] rows=new String[9];
         rows[0]="Память громкости приложений · "+(p.getBoolean(AppVolume.ENABLED,false)?"вкл":"выкл");
         for (int i=0;i<KEYS.length;i++) {
             int v=value(p,i);
             rows[i+1]=TITLES[i]+" · "+(i==2 || i==3 ? hour(v) : level(v));
         }
-        if (dynamics) rows[6]="Динамика фильма · "+SberDynamics.state();
+        rows[6]="Динамика фильма · "+(dynamics?SberDynamics.state():"настройки ТВ");
         rows[rows.length-2]="Речь и перепады громкости";
         rows[rows.length-1]="Настройки звука телевизора";
         return rows;
@@ -54,8 +54,14 @@ final class SoundMenu {
         AlertDialog menu=builder.menu(()->rows(a,dynamics),(dialog,index)->{
                     if (index==0) AppVolume.menu(a);
                     else if (index<=5) choose(a,index-1);
-                    else if (dynamics && index==6) dynamics(a);
-                    else if (index==(dynamics?7:6)) speech(a);
+                    else if (index==6) {
+                        if (dynamics) dynamics(a);
+                        else new LauncherDialogs.Builder(a).setTitle("Динамика фильма")
+                            .setMessage("Обработка звука лаунчером на этой модели недоступна. Проверьте, есть ли в настройках звука ТВ выравнивание громкости или ночной режим.")
+                            .setPositiveButton("К настройкам ТВ",(d,n)->system(a))
+                            .setNegativeButton("Назад",null).show();
+                    }
+                    else if (index==7) speech(a);
                     else system(a);
                 }).setNegativeButton("Закрыть",null).show();
         // Refresh the asynchronous effect state only while this screen is visible.
