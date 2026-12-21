@@ -17,12 +17,13 @@ const apiPrefix = "/tv-api/v1/"
 const workerURL = "http://127.0.0.1:18888/v1/"
 
 type providerRelay struct {
-	auth   credentials
-	TMDB   string `json:"tmdb_credential"`
-	Worker string `json:"relay_authorization"`
-	client *http.Client
-	movies tmdbStore
-	slots  chan struct{}
+	auth       credentials
+	TMDB       string `json:"tmdb_credential"`
+	Worker     string `json:"relay_authorization"`
+	client     *http.Client
+	movies     tmdbStore
+	slots      chan struct{}
+	probeSlots chan struct{}
 }
 
 func relayRoute(path string) bool {
@@ -51,7 +52,7 @@ func runRelay(path string) {
 	if e != nil {
 		log.Fatal("invalid relay hashes")
 	}
-	s := &providerRelay{auth: auth, slots: make(chan struct{}, 24), client: &http.Client{
+	s := &providerRelay{auth: auth, slots: make(chan struct{}, 24), probeSlots: make(chan struct{}, 2), client: &http.Client{
 		Transport:     &http.Transport{IdleConnTimeout: 30 * time.Second, MaxIdleConns: 12},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
@@ -110,7 +111,7 @@ func (s *providerRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(object{"ok": true, "generation": false})
 		return
 	}
-	if id == "serverops-monitor" || r.URL.Path == authCheck || (id == syntheticID && (!syntheticRead(r) || r.URL.Path == gatewayHealth)) {
+	if id == "serverops-monitor" || r.URL.Path == authCheck || (id == syntheticID && (!syntheticRead(r) || !relayRoute(r.URL.Path))) {
 		fail(403, "forbidden")
 		return
 	}
@@ -118,9 +119,13 @@ func (s *providerRelay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(400, "invalid_parameters")
 		return
 	}
+	slots := s.slots
+	if id == syntheticID {
+		slots = s.probeSlots
+	}
 	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
+	case slots <- struct{}{}:
+		defer func() { <-slots }()
 	default:
 		fail(503, "rate_limit")
 		return

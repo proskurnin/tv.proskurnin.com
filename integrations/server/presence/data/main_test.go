@@ -47,7 +47,9 @@ func TestCacheAndAuth(t *testing.T) {
 	get(wx, "tv", 401)
 	get(rates, "wx", 401)
 	get(rates, "ops", 401)
-	get(rates, "synthetic", 403)
+	get(rates+"?base=BTC&quote=USD", "synthetic", 403)
+	get(wx+"?query=bad", "synthetic", 403)
+	get("/tv-api/v1/weather/other", "synthetic", 403)
 	get(wx, "ops", 401)
 	get(wx+"?a=1", "wx", 404)
 	get(rates+"?url=x", "tv", 400)
@@ -118,5 +120,26 @@ func TestChannel(t *testing.T) {
 	}
 	if _, e := channelData([]byte(strings.Replace(sample, channelID, "wrong", 1)), 100); e == nil {
 		t.Fatal("wrong channel")
+	}
+}
+
+func TestProbeRates(t *testing.T) {
+	s := server{dir: t.TempDir(), clock: time.Now, cfg: config{Synthetic: digest("Bearer monitor")}}
+	s.client = &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("Authorization") != "" || r.URL.Host != "www.cbr.ru" {
+			t.Fatal("unexpected request")
+		}
+		rows := "<ValCurs Date=\"18.12.2026\">"
+		for _, code := range []string{"USD", "EUR", "CNY"} {
+			rows += "<Valute><CharCode>" + code + "</CharCode><Nominal>1</Nominal><Value>25,00</Value></Valute>"
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(rows + "</ValCurs>"))}, nil
+	})}
+	r := httptest.NewRequest("GET", "/tv-api/v1/rates", nil)
+	r.Header.Set("Authorization", "Bearer monitor")
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"USD":25`) {
+		t.Fatal(w.Code)
 	}
 }

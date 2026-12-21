@@ -8,6 +8,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -16,22 +17,6 @@ import (
 const syntheticID = "tv-synthetic-monitor"
 const authCheck = apiPrefix + "ai/auth-check"
 const gatewayHealth = apiPrefix + "health"
-
-func syntheticRead(r *http.Request) bool {
-	if r.Method != "GET" || r.ContentLength != 0 || r.URL.EscapedPath() != r.URL.Path || len(r.Header.Values("X-TV-Subscribers")) != 0 {
-		return false
-	}
-	switch r.URL.Path {
-	case authCheck, gatewayHealth:
-		return r.URL.RawQuery == ""
-	case apiPrefix + "youtube/channel":
-		switch r.URL.RawQuery {
-		case "", "interval=300", "interval=600", "interval=900", "interval=1800", "interval=3600":
-			return true
-		}
-	}
-	return strings.HasPrefix(r.URL.Path, apiPrefix+"tmdb/") && gatewayRoute(r)
-}
 
 // The existing worker contracts remain the authority on request fields.
 // This edge accepts only named routes, not caller-supplied upstreams.
@@ -72,6 +57,7 @@ func gatewayWithTransport(s *service, transport http.RoundTripper) http.Handler 
 	return gatewayMedia(s, transport, "/opt/proskurnin-api/dream-media")
 }
 func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Handler {
+	var budget probeWindow
 	native := os.Getenv("TV_NATIVE_RELAY") == "1"
 	upstream := &url.URL{Scheme: "http", Host: "127.0.0.1:18788"}
 	proxy := &httputil.ReverseProxy{
@@ -79,7 +65,9 @@ func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Han
 		ErrorLog:  log.New(io.Discard, "", 0),
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(upstream)
-			if native && relayRoute(p.In.URL.Path) {
+			if dataPath(p.In.URL.Path) {
+				p.Out.URL.Host = "127.0.0.1:18793"
+			} else if native && relayRoute(p.In.URL.Path) {
 				p.Out.URL.Host = "127.0.0.1:18794"
 			}
 			p.Out.Header = make(http.Header)
@@ -104,7 +92,10 @@ func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Han
 			_ = json.NewEncoder(w).Encode(object{"error": reason})
 		}
 		id := s.auth.identify(r.Header.Get("Authorization"))
-		if id == "" || len(r.Header.Values("Authorization")) != 1 {
+		// Widget credentials differ from API credentials. Only data validates
+		// them. Never pass an unrecognized token to relay or presence.
+		widget := dataPath(r.URL.Path)
+		if len(r.Header.Values("Authorization")) != 1 || (id == "" && !(widget && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer "))) {
 			reject(401, "unauthorized")
 			return
 		}
@@ -113,13 +104,18 @@ func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Han
 				reject(403, "forbidden")
 				return
 			}
+			if wait := budget.reserve(time.Now()); wait > 0 {
+				w.Header().Set("Retry-After", strconv.Itoa(int((wait+time.Second-1)/time.Second)))
+				reject(429, "rate_limit")
+				return
+			}
 			if r.URL.Path == gatewayHealth {
 				w.Header().Set("Cache-Control", "no-store")
 				w.Header().Set("Content-Type", "application/json")
 				_ = json.NewEncoder(w).Encode(object{"ok": true, "service": "gateway"})
 				return
 			}
-			if !native {
+			if !native && !widget {
 				reject(503, "relay_unavailable")
 				return
 			}
@@ -127,7 +123,12 @@ func gatewayMedia(s *service, transport http.RoundTripper, root string) http.Han
 			reject(403, "forbidden")
 			return
 		}
-		if r.URL.Path != authCheck && !gatewayRoute(r) {
+		if widget {
+			if r.Method != "GET" || r.ContentLength != 0 || r.URL.EscapedPath() != r.URL.Path || len(r.URL.RawQuery) > 4096 {
+				reject(400, "invalid_parameters")
+				return
+			}
+		} else if r.URL.Path != authCheck && !gatewayRoute(r) {
 			reject(400, "invalid_parameters")
 			return
 		}

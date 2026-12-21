@@ -26,7 +26,8 @@ def put(path, content, mode=0o644):
     remote(command, content)
 
 def main():
-    if '18793' in remote('cat /etc/nginx/snippets/proskurnin-weather-api.conf 2>/dev/null || true'):
+    snippet = remote('cat /etc/nginx/snippets/proskurnin-weather-api.conf 2>/dev/null || true')
+    if '18793' in snippet or '18792' in snippet:
         raise RuntimeError('Go serves weather and rates. Refusing to replace active routes.')
     s = load()
     for provider in ('OPEN_METEO', 'WTTR'):

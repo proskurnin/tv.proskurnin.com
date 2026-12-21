@@ -195,7 +195,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	weather := strings.HasPrefix(r.URL.Path, "/tv-api/v1/weather/")
 	ok := false
 	if s.cfg.Synthetic != "" && allowed(auth, s.cfg.Synthetic, nil) {
-		if !weather {
+		if (r.URL.Path != "/tv-api/v1/weather/open_meteo" && r.URL.Path != "/tv-api/v1/weather/wttr" && r.URL.Path != "/tv-api/v1/rates") ||
+			r.URL.RawQuery != "" || r.URL.ForceQuery || len(r.Header.Values("X-TV-Subscribers")) != 0 {
 			fail(403, "forbidden")
 			return
 		}
