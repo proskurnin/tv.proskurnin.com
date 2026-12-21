@@ -31,6 +31,12 @@ public final class PanelSleepPolicyTest {
             check(!PanelSleepPolicy.due(d,d,d+1,true,true,true,false));
             check(!PanelSleepPolicy.due(d,0,d,true,true,true,false));
         }
+        long threeDays=72L*60*60*1000;
+        long next=start+threeDays-1;
+        check(PanelSleepPolicy.deadline(start,4320)==start+threeDays);
+        check(!PanelSleepPolicy.due(start+threeDays,start+threeDays,next,false,true,true,false));
+        check(!PanelSleepPolicy.due(start+threeDays,PanelSleepPolicy.deadline(next,4320),next,true,true,true,false));
+        check(PanelSleepPolicy.due(next+threeDays,PanelSleepPolicy.deadline(next,4320),next+threeDays-1,true,true,true,false));
         System.out.println("PanelSleepPolicy OK");
     }
 }

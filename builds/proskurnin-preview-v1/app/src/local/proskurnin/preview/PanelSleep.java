@@ -5,7 +5,7 @@ import android.content.*;
 import android.os.Build;
 import android.provider.Settings;
 import android.widget.Toast;
-import java.util.Arrays;
+
 
 final class PanelSleep {
     static final String PANEL = "power_picture_off", HELPER = "local.proskurnin.panel";
@@ -25,12 +25,6 @@ final class PanelSleep {
     }
     static boolean enabled(Context c) {
         return available(c) && prefs(c).getBoolean(KEEP, true);
-    }
-    static String[] settings(Context c, String[] items) {
-        if (!supported(c)) return items;
-        String[] result = Arrays.copyOf(items, items.length + 1);
-        result[items.length] = "Сон и питание";
-        return result;
     }
     static void enter(Activity a) {
         if (enabled(a)) a.startActivity(new Intent(a, SberPanelActivity.class));
@@ -63,19 +57,21 @@ final class PanelSleep {
             });
         },"power-check").start();
     }
-    private static void choose(MainActivity a, SharedPreferences p) {
+    static String period(int minutes) {return LABELS[PanelSleepPolicy.index(minutes)];}
+    static void choose(MainActivity a, SharedPreferences p) {choose(a,p,TIMER);}
+    static void choose(MainActivity a, SharedPreferences p,String key) {
         new LauncherDialogs.Builder(a).setTitle("Полное выключение в режиме «Сон с сетью»")
                 .menu(()->LABELS, (d, i) -> {
                     if (i == 0) {
-                        p.edit().putInt(TIMER, 0).apply();
+                        p.edit().putInt(key, 0).apply();
                         d.dismiss();
                         return;
                     }
                     new LauncherDialogs.Builder(a).setTitle("Выключение через " + LABELS[i])
-                            .setMessage("ТВ выключится полностью. Включение кнопкой питания на пульте, загрузка около минуты. Выход из сна отменит отсчёт.")
+                            .setMessage("Срок считается от начала непрерывного сна с сетью. Пробуждение отменяет отсчёт. После полного выключения нажмите Power для загрузки с нуля.")
                             .setNegativeButton("Отмена", null)
                             .setPositiveButton("Включить таймер", (dialog, which) -> {
-                                p.edit().putInt(TIMER, PanelSleepPolicy.MINUTES[i]).apply();
+                                p.edit().putInt(key, PanelSleepPolicy.MINUTES[i]).apply();
                                 d.dismiss();
                             }).show();
                 }).setNegativeButton("Отмена", null).show();

@@ -915,6 +915,26 @@
       "expected": [],
       "forbidden": [],
       "masks": []
+    },
+    {
+      "id": "settings-power-shared",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Общее меню 1.73 · Sber · выделение на «Сон и питание» без запуска режима",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
+    },
+    {
+      "id": "continuous-sleep-duration",
+      "priority": "P3",
+      "kind": "owner",
+      "title": "Срок полного выключения · Sber · список длительностей без подтверждения",
+      "steps": [],
+      "expected": [],
+      "forbidden": [],
+      "masks": []
     }
   ]
 }

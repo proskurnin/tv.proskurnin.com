@@ -16,6 +16,17 @@ class PreviewManifestTest(unittest.TestCase):
         self.original = self.path.read_text()
         self.preview = ET.fromstring(profiles.preview_manifest(self.original))
 
+    def test_nino_panel_is_private_and_unprivileged(self):
+        universal = ET.fromstring(profiles.universal_manifest(self.original))
+        name = '.NinoPanelActivity'
+        panel, = [a for a in universal.findall('application/activity') if a.get(A+'name') == name]
+        self.assertEqual(panel.get(A+'exported'), 'false')
+        self.assertEqual(panel.get(A+'noHistory'), 'true')
+        for root in (ET.fromstring(self.original), self.preview):
+            self.assertNotIn(name, [a.get(A+'name') for a in root.findall('application/activity')])
+        self.assertNotIn('android.permission.WRITE_SECURE_SETTINGS',
+                         [p.get(A+'name') for p in universal.findall('uses-permission')])
+
     def test_standby_lock_only_in_standard(self):
         def permissions(root):
             return {p.get(A+'name') for p in root.findall('uses-permission')}

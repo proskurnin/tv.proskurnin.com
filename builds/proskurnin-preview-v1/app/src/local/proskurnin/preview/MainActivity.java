@@ -229,12 +229,52 @@ public class MainActivity extends Activity {
   result.remove("subscribers");
   if(feed!=null&&!result.optBoolean("stale"))h.post(()->{if(session==widgetSession)effects.accept(feed);});
   prefs.edit().putString("youtube_data",result.toString()).putBoolean("youtube_error",result.optBoolean("stale",false)).apply();android.util.Log.i("ProskurninAPI","YouTube counter updated via RU -> US");}catch(Exception ignored){if(!session.isCanceled())prefs.edit().putBoolean("youtube_error",true).apply();}finally{final boolean success=ok;h.post(()->{youtubeBusy=false;widgetFinished(3,success);});}},"youtube-counter").start();}
- void quick(){int action=quickAction(topIndex);if(action==6){showTaskSwitcher(true, false, System.currentTimeMillis());return;}if(UniversalProfile.enabled(this)&&action==2){UniversalProfile.settings(this);return;}if(PreviewProfile.enabled(this)&&action==2){PreviewProfile.settings(this);return;}if(action==0)sources();else if(action==1){
+ void quick(){int action=quickAction(topIndex);if(action==6){showTaskSwitcher(true, false, System.currentTimeMillis());return;}if(PreviewProfile.enabled(this)&&action==2){PreviewProfile.settings(this);return;}if(action==0)sources();else if(action==1){
   NetBringupPolicy status=NetBringup.view();
   if(status!=null&&status.lan&&!status.done)openIntent(new Intent(android.provider.Settings.ACTION_WIRELESS_SETTINGS));
   else if(status!=null&&status.expired(SystemClock.elapsedRealtime()))openIntent(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));
   else WifiAccess.open(this);
- }else if(action==3)profile();else if(action==4)toggleVpn();else if(action==5)startActivity(new Intent(this,MovieActivity.class));else new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Настройки")).menu(()->PanelSleep.settings(this,new String[]{"Настройки телевизора","Оформление экрана","Погода и поставщики","Кнопка VPN: "+(prefs.getBoolean("vpn_button",true)?"вкл":"выкл"),"Приложения главного экрана","Счётчик YouTube","AI-подбор: "+(prefs.getBoolean("ai_enabled",true)?"вкл":"выкл"),"Кнопка помощника: "+(prefs.getBoolean("voice_key_enabled",true)?"вкл":"выкл"),"Диалог с AI","Заставка","Пульт с телефона","Кнопки приложений на пульте","Меню питания Proskurnin: "+(prefs.getBoolean("power_menu",false)?"вкл":"выкл"),"Звук"}),(d,n)->{if(n==14)PanelSleep.menu(this);else if(n==13)SoundMenu.show(this);else if(n==0)openIntent(new Intent("android.settings.SETTINGS"));else if(n==1)settings();else if(n==2)weatherSettings();else if(n==3){prefs.edit().putBoolean("vpn_button",!prefs.getBoolean("vpn_button",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}else if(n==4)chooseFavoriteSlot();else if(n==5)youtubeSettings();else if(n==7){prefs.edit().putBoolean("voice_key_enabled",!prefs.getBoolean("voice_key_enabled",true)).apply();}else if(n==8)startActivity(new Intent(this,AssistantActivity.class));else if(n==9)dreamMenu();else if(n==12){if(prefs.getBoolean("power_menu",false)){prefs.edit().putBoolean("power_menu",false).apply();}else new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{if(!((AlertDialog)d).isShowing())return;if(ready)prefs.edit().putBoolean("power_menu",true).apply();LauncherDialogs.refresh(d);Toast.makeText(this,ready?"Меню питания включено":"Помощник питания не установлен или недоступен",1).show();});}).start();}else if(n==11)startActivity(new Intent(this,AppKeySettingsActivity.class));else if(n==10)openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));else{prefs.edit().putBoolean("ai_enabled",!prefs.getBoolean("ai_enabled",true)).apply();topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();}}).setNegativeButton("Закрыть",null).show();}
+ }else if(action==3)profile();else if(action==4)toggleVpn();else if(action==5)startActivity(new Intent(this,MovieActivity.class));else rootSettings();}
+ void rootSettings(){
+  final boolean universal=UniversalProfile.enabled(this);
+  new LauncherDialogs.Builder(this).setCustomTitle(versionTitle(universal?"Настройки · Universal":"Настройки"))
+   .menu(()->{
+    ArrayList<String> rows=new ArrayList<>(Arrays.asList(
+     "Настройки телевизора","Оформление экрана","Погода и поставщики",
+     "Кнопка VPN: "+settingState("vpn_button",true),"Приложения главного экрана","Счётчик YouTube",
+     "AI-подбор: "+settingState("ai_enabled",true),"Кнопка помощника: "+settingState("voice_key_enabled",!universal),
+     "Диалог с AI","Заставка","Пульт с телефона","Кнопки приложений на пульте",
+     universal?"Открыть меню питания Android":"Меню питания Proskurnin: "+settingState("power_menu",false),
+     "Звук","Сон и питание"));
+    if(universal)rows.add("Дополнительно · Universal");
+    return rows.toArray(new String[0]);
+   },(d,n)->{
+    switch(n){
+     case 0:openIntent(new Intent("android.settings.SETTINGS"));break;
+     case 1:appearance();break;
+     case 2:weatherSettings();break;
+     case 3:case 6:
+      String key=n==3?"vpn_button":"ai_enabled";
+      prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply();
+      topIndex=Math.min(topIndex,quickCount()-1);screen.invalidate();break;
+     case 4:chooseFavoriteSlot();break;
+     case 5:youtubeSettings();break;
+     case 7:prefs.edit().putBoolean("voice_key_enabled",!prefs.getBoolean("voice_key_enabled",!universal)).apply();break;
+     case 8:startActivity(new Intent(this,AssistantActivity.class));break;
+     case 9:dreamMenu();break;
+     case 10:openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));break;
+     case 11:startActivity(new Intent(this,AppKeySettingsActivity.class));break;
+     case 12:if(universal)UniversalProfile.powerDialog(this);else togglePowerMenu(d);break;
+     case 13:SoundMenu.show(this);break;
+     case 14:if(PanelSleep.supported(this))PanelSleep.menu(this);else UniversalProfile.sleep(this);break;
+     case 15:UniversalProfile.extras(this);break;
+    }
+   }).setNegativeButton("Закрыть",null).show();
+ }
+ String settingState(String key,boolean fallback){return prefs.getBoolean(key,fallback)?"вкл":"выкл";}
+ void togglePowerMenu(DialogInterface d){
+  if(prefs.getBoolean("power_menu",false)){prefs.edit().putBoolean("power_menu",false).apply();}else new Thread(()->{boolean ready="READY".equals(PowerControl.request("PING"));h.post(()->{if(!((AlertDialog)d).isShowing())return;if(ready)prefs.edit().putBoolean("power_menu",true).apply();LauncherDialogs.refresh(d);Toast.makeText(this,ready?"Меню питания включено":"Помощник питания не установлен или недоступен",1).show();});}).start();
+ }
 
  final Runnable tick=new Runnable(){public void run(){if(!active)return; updateTime(); refreshNetwork();  loadBackground();screen.invalidate();h.postDelayed(this,60000-System.currentTimeMillis()%60000);}};
  static boolean homeResumed;
@@ -447,9 +487,12 @@ public class MainActivity extends Activity {
   return box;
  }
  void settings(){
-  if(UniversalProfile.enabled(this)){UniversalProfile.settings(this);return;}
   if(PreviewProfile.enabled(this)){PreviewProfile.settings(this);return;}
-  final boolean nativeLauncher=nativeHome();
+  rootSettings();
+ }
+ void appearance(){
+  final boolean universal=UniversalProfile.enabled(this);
+  final boolean nativeLauncher=universal||nativeHome();
   final int chartIndex=nativeLauncher?4:6;
   final int tintIndex=chartIndex+1,shineIndex=chartIndex+2,effectsIndex=chartIndex+3,currencyIndex=chartIndex+4;
   new LauncherDialogs.Builder(this).setCustomTitle(versionTitle("Оформление экрана")).menu(()->{
@@ -468,7 +511,7 @@ public class MainActivity extends Activity {
    if(n==shineIndex){prefs.edit().putBoolean("banner_shine",!prefs.getBoolean("banner_shine",true)).apply();screen.stopShine();screen.invalidate();return;}
    if(n==tintIndex){prefs.edit().putBoolean("app_tints",!prefs.getBoolean("app_tints",true)).apply();screen.invalidate();return;}
    if(n==chartIndex){prefs.edit().putBoolean("rates_chart",!prefs.getBoolean("rates_chart",true)).apply();ratesAttempt=-1;fetchRates();screen.invalidate();return;}
-   if(n==3){openIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(new ComponentName("com.google.android.tvlauncher","com.google.android.tvlauncher.MainActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
+   if(n==3){if(universal){UniversalProfile.otherHome(this);return;}openIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(new ComponentName("com.google.android.tvlauncher","com.google.android.tvlauncher.MainActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}
    if(n==4){prefs.edit().putBoolean("boot_home",!prefs.getBoolean("boot_home",true)).apply();return;}
    if(n==5){openIntent(new Intent("android.settings.ACCESSIBILITY_SETTINGS"));return;}
    String key=n==0?"design":n==1?"background":"clock24";prefs.edit().putBoolean(key,!prefs.getBoolean(key,true)).apply();generation++;period="";updateTime();loadBackground();screen.invalidate();

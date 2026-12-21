@@ -82,7 +82,7 @@ def main():
 
     def sample():
         result = shell(f"""settings get global {PANEL}
-cat /sys/class/net/wlan0/ifindex
+ip -4 addr show wlan0 | head -1 | cut -d: -f1
 dumpsys power | grep mWakefulness= | head -1
 if dumpsys activity activities | grep mResumedActivity | head -1 | grep -Fq ' {HOME} '; then echo home; else echo other; fi
 dumpsys media_session | grep -c 'state=PlaybackState {{state=3' || true""")

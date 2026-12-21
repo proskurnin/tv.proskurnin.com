@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.proskurnin.ninopanel" android:versionCode="2" android:versionName="1.1">
+    <uses-permission android:name="local.proskurnin.permission.REMOTE_AI"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <application android:allowBackup="false" android:label="Proskurnin · Панель Xiaomi">
+        <activity android:name=".PairActivity" android:exported="true" android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.Material.NoActionBar"/>
+        <provider android:name=".PowerStatus" android:authorities="local.proskurnin.ninopanel.status"
+            android:exported="true" android:permission="local.proskurnin.permission.REMOTE_AI"/>
+        <service android:name=".PanelService" android:permission="local.proskurnin.permission.REMOTE_AI" android:exported="true"/>
+        <receiver android:name=".Restore" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+        </receiver>
+    </application>
+</manifest>

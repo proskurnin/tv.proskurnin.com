@@ -30,19 +30,33 @@ final class UniversalProfile {
   if(r!=null){try{c.getSharedPreferences("preview",0).edit().putBoolean("stock_home_session",true).apply();c.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(new ComponentName(r.activityInfo.packageName,r.activityInfo.name)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));return;}catch(Exception ignored){c.getSharedPreferences("preview",0).edit().putBoolean("stock_home_session",false).apply();}}
   try{c.startActivity(new Intent("android.settings.HOME_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}catch(Exception e){Toast.makeText(c,"Откройте выбор главного экрана в настройках ТВ",1).show();}
  }
- static void settings(MainActivity a){new LauncherDialogs.Builder(a).setCustomTitle(a.versionTitle("Proskurnin TV · Universal")).menu(()->new String[]{"Настройки телевизора","Оформление экрана","Фон лаунчера","Приложения главного экрана","Погода · Москва","Счётчик YouTube","Что посмотрим?","Давайте поговорим","Заставка и кэш видео","Пульт с телефона","Подключение API","Возможности телевизора","Выбор главного экрана Android","Открыть другой Home","Кнопки приложений","Службы кнопок (по желанию)","Кнопка AI: "+(a.prefs.getBoolean("voice_key_enabled",false)?"вкл":"выкл"),"Графики валют: "+(a.prefs.getBoolean("rates_chart",true)?"вкл":"выкл"),"Цветные подложки: "+(a.prefs.getBoolean("app_tints",true)?"вкл":"выкл"),"Часы: "+(a.prefs.getBoolean("clock24",true)?"24":"12"),"Значок VPN: "+(a.prefs.getBoolean("vpn_button",true)?"вкл":"выкл"),"Оформление: "+(a.prefs.getBoolean("design",true)?"вкл":"выкл"),"Значок AI: "+(a.prefs.getBoolean("ai_enabled",true)?"вкл":"выкл"),"Блик на баннерах: "+(a.prefs.getBoolean("banner_shine",true)?"вкл":"выкл"),"Звук"},(d,n)->{switch(n){
-   case 24:SoundMenu.show(a);break;
-   case 1:appearance(a);break;
-   case 0:a.openIntent(new Intent("android.settings.SETTINGS"));break;
-   case 2:a.backgroundSettings();break;case 3:a.chooseFavoriteSlot();break;case 4:a.weatherSettings();break;case 5:a.youtubeSettings();break;
-   case 6:a.startActivity(new Intent(a,MovieActivity.class));break;case 7:a.startActivity(new Intent(a,AssistantActivity.class));break;
-   case 8:a.dreamMenu();break;case 9:a.openIntent(new Intent().setClassName("local.proskurnin.remote","local.proskurnin.remote.RemoteActivity"));break;
-   case 10:configure(a);break;case 11:capabilities(a);break;case 12:a.openIntent(new Intent("android.settings.HOME_SETTINGS"));break;case 13:otherHome(a);break;
-   case 14:a.startActivity(new Intent(a,AppKeySettingsActivity.class));break;case 15:a.openIntent(new Intent("android.settings.ACCESSIBILITY_SETTINGS"));break;
-   default:String key=new String[]{"voice_key_enabled","rates_chart","app_tints","clock24","vpn_button","design","ai_enabled","banner_shine"}[n-16];a.prefs.edit().putBoolean(key,!a.prefs.getBoolean(key,!key.equals("voice_key_enabled"))).apply();a.topIndex=Math.min(a.topIndex,a.quickCount()-1);a.updateTime();a.screen.stopShine();a.screen.invalidate();
-  }}).setNegativeButton("Закрыть",null).show();
+ static void extras(MainActivity a){
+  new LauncherDialogs.Builder(a).setTitle("Дополнительно · Universal").menu(()->new String[]{
+   "Подключение API","Возможности телевизора","Выбор главного экрана Android","Открыть другой Home",
+   "Службы кнопок (по желанию)","Что посмотрим?","Фон лаунчера"},(d,n)->{
+    switch(n){
+     case 0:configure(a);break;
+     case 1:capabilities(a);break;
+     case 2:a.openIntent(new Intent("android.settings.HOME_SETTINGS"));break;
+     case 3:otherHome(a);break;
+     case 4:a.openIntent(new Intent("android.settings.ACCESSIBILITY_SETTINGS"));break;
+     case 5:a.startActivity(new Intent(a,MovieActivity.class));break;
+     case 6:a.backgroundSettings();break;
+    }
+   }).setNegativeButton("Назад",null).show();
  }
- static void appearance(MainActivity a){new LauncherDialogs.Builder(a).setTitle("Оформление экрана").menu(()->new String[]{"Виджет валют","Фон лаунчера","Оформление: "+(a.prefs.getBoolean("design",true)?"вкл":"выкл"),"Часы: "+(a.prefs.getBoolean("clock24",true)?"24":"12"),"Графики валют: "+(a.prefs.getBoolean("rates_chart",true)?"вкл":"выкл"),"Цветные подложки: "+(a.prefs.getBoolean("app_tints",true)?"вкл":"выкл"),"Блик на баннерах: "+(a.prefs.getBoolean("banner_shine",true)?"вкл":"выкл"),"Эффекты и звуки"},(d,n)->{if(n==7){a.effects.settings();return;}if(n==0){CurrencyWidget.menu(a);return;}if(n==1){a.backgroundSettings();return;}String key=new String[]{"","","design","clock24","rates_chart","app_tints","banner_shine"}[n];a.prefs.edit().putBoolean(key,!a.prefs.getBoolean(key,true)).apply();a.updateTime();a.screen.stopShine();a.screen.invalidate();}).setNegativeButton("Назад",null).show();}
+ static void powerDialog(MainActivity a){
+  HomeKeyService service=HomeKeyService.current;
+  if(service!=null && service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG))return;
+  Toast.makeText(a,"Меню Android недоступно. Используйте Power на пульте.",Toast.LENGTH_LONG).show();
+ }
+ static void sleep(MainActivity a){
+  if(NinoPanelActivity.supported(a)){NinoPanelActivity.menu(a);return;}
+  new LauncherDialogs.Builder(a).setTitle("Сон и питание")
+   .setMessage("Сон с сетью недоступен на этой модели. Обычным сном и таймерами управляет телевизор.")
+   .setPositiveButton("Настройки телевизора",(d,n)->a.openIntent(new Intent("android.settings.SETTINGS")))
+   .setNegativeButton("Назад",null).show();
+ }
  static void capabilities(MainActivity a){StringBuilder s=new StringBuilder("Android "+android.os.Build.VERSION.RELEASE+" · API "+android.os.Build.VERSION.SDK_INT+"\nRoot для лаунчера не требуется.\n");
   s.append("CPU: ").append(android.os.Build.HARDWARE).append(" · доступно ядер: ").append(Runtime.getRuntime().availableProcessors()).append("\nABI: ").append(android.text.TextUtils.join(", ",android.os.Build.SUPPORTED_ABIS)).append("\n");
   s.append(a.stats.cpuPercent>=0?"Общая загрузка CPU: "+a.stats.cpuPercent+"%":"Прошивка не предоставляет общую загрузку CPU приложению.").append("\n");

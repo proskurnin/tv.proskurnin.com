@@ -16,6 +16,9 @@ def universal_manifest(source):
     for child in list(app):
         if child.get(ANDROID + 'name') in {'.BootHomeReceiver', '.PowerMenuActivity', '.SberStandbyService', '.SberStandbyProbe', '.SberPanelTrialActivity', '.SberPanelActivity', '.PanelResume', '.PanelUpdateReceiver'}:
             app.remove(child)
+    ET.SubElement(app, 'activity', {ANDROID + 'name': '.NinoPanelActivity',
+        ANDROID + 'exported': 'false', ANDROID + 'excludeFromRecents': 'true',
+        ANDROID + 'noHistory': 'true', ANDROID + 'screenOrientation': 'landscape'})
     ET.SubElement(app, 'meta-data', {ANDROID + 'name': 'proskurnin.universal', ANDROID + 'value': 'true'})
     ET.SubElement(app, 'provider', {
         ANDROID + 'name': '.PreviewApiConfigProvider',
