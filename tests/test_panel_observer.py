@@ -21,6 +21,15 @@ class ObserverTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             observer["extract"](snapshot)
 
+    def test_xiaomi_timer(self):
+        tv = dict(event="standby", received=10, seq=4, health=dict(model="MiTV-MSSP1",
+                  standby_keep_wifi=True, standby_poweroff_min=4320))
+        snapshot = dict(devices={"private":tv, "other":{"health":{"model":"SaluteTV"}}})
+        result = observer["extract"](snapshot, "MiTV-MSSP1")
+        self.assertTrue(result["keep_wifi"])
+        self.assertEqual(result["timer"], 4320)
+        self.assertNotIn("private", json.dumps(result))
+
     def test_repeated_status_is_not_a_heartbeat(self):
         row = dict(event="standby", seq=2, received=11)
         with contextlib.redirect_stdout(io.StringIO()) as output:

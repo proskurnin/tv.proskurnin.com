@@ -10,7 +10,7 @@ def universal_manifest(source):
     """Same application identity, opt-in platform services, no boot takeover."""
     root = ET.fromstring(source)
     for permission in root.findall('uses-permission'):
-        if permission.get(ANDROID + 'name') in {'android.permission.WAKE_LOCK', 'android.permission.FOREGROUND_SERVICE'}:
+        if permission.get(ANDROID + 'name') == 'android.permission.FOREGROUND_SERVICE':
             root.remove(permission)
     app = root.find('application')
     for child in list(app):

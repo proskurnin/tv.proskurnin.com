@@ -27,13 +27,13 @@ class PreviewManifestTest(unittest.TestCase):
         self.assertNotIn('android.permission.WRITE_SECURE_SETTINGS',
                          [p.get(A+'name') for p in universal.findall('uses-permission')])
 
-    def test_standby_lock_only_in_standard(self):
+    def test_wake_permission_in_launchers_only(self):
         def permissions(root):
             return {p.get(A+'name') for p in root.findall('uses-permission')}
         standard = permissions(ET.fromstring(self.original))
         universal = permissions(ET.fromstring(profiles.universal_manifest(self.original)))
         self.assertIn('android.permission.WAKE_LOCK', standard)
-        self.assertNotIn('android.permission.WAKE_LOCK', universal)
+        self.assertIn('android.permission.WAKE_LOCK', universal)
         self.assertNotIn('android.permission.WAKE_LOCK', permissions(self.preview))
         self.assertIn('android.permission.MODIFY_AUDIO_SETTINGS', universal)
         standard_app = ET.fromstring(self.original).find('application')

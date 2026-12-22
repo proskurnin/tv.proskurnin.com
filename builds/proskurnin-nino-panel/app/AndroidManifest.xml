@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.proskurnin.ninopanel" android:versionCode="2" android:versionName="1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.proskurnin.ninopanel" android:versionCode="4" android:versionName="1.3">
     <uses-permission android:name="local.proskurnin.permission.REMOTE_AI"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28"/>

@@ -88,7 +88,8 @@ final class TvPresence {
     health.put("standby_poweroff_min",minutes);
     health.put("sleep_s",(SystemClock.elapsedRealtime()-since)/1000);
     if(!event.equals("standby"))health.put("reason","auto_after_sleep");
-    try{ApiClient.request(app,"device/status",body);}
+    try{ApiClient.request(app,"device/status",body);
+        if("standby".equals(event))android.util.Log.i("ProskurninPresence","standby sent");}
     catch(ApiClient.LegacyStatusException old){
      if(panelSince==since)ApiClient.request(app,"device/status",payload("off"));
     }
@@ -121,7 +122,14 @@ final class TvPresence {
  }
  final Runnable beat=new Runnable(){public void run(){if(!on)return;if(!wake.pending)send("beat",0);handler.postDelayed(this,BEAT_MS);}};
  final BroadcastReceiver screen=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
-  if(Intent.ACTION_SCREEN_ON.equals(i.getAction()))screenOn();else if(Intent.ACTION_SCREEN_OFF.equals(i.getAction()))screenOff();}};
+  if(Intent.ACTION_SCREEN_ON.equals(i.getAction())){
+   if(!NinoPower.screenOn())screenOn();
+  }else if(Intent.ACTION_SCREEN_OFF.equals(i.getAction())){
+   if(!on || panelSince!=0 || !NinoPower.begin(app,this,()->{
+    if(app.getSystemService(PowerManager.class).isInteractive())screenOn();else screenOff();
+   }))screenOff();
+  }
+ }};
 
  static synchronized void start(Context c){
   if(instance!=null)return;

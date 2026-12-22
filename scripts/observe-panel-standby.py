@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded, passive sampling of Sber events from a local gateway snapshot.
+"""Bounded, passive sampling of Sber or Xiaomi events from a local gateway snapshot.
 No credentials, network calls or actions on the TV. Redirect stdout to a private file.
 """
 import argparse
@@ -8,23 +8,23 @@ from pathlib import Path
 import time
 
 
-def extract(snapshot):
+def extract(snapshot, model="SaluteTV"):
     devices = snapshot["devices"].values()
-    tv, = [v for v in devices if v["health"].get("model") == "SaluteTV"]
+    tv, = [v for v in devices if v["health"].get("model") == model]
     h = tv["health"]
-    return dict(received=tv["received"], seq=tv["seq"], event=tv["event"],
+    return dict(model=model, keep_wifi=h.get("standby_keep_wifi"), received=tv["received"], seq=tv["seq"], event=tv["event"],
                 sleep_s=h.get("sleep_s"), timer=h.get("standby_poweroff_min"),
                 net_ms=h.get("net_ready_ms"), uptime_s=h.get("uptime_s"),
                 rssi=h.get("wifi_rssi"))
 
 
-def observe(path, hours):
+def observe(path, hours, model="SaluteTV"):
     end = time.monotonic() + hours * 3600
     previous = None
     last = 0
     while time.monotonic() < end:
         try:
-            current = extract(json.loads(path.read_bytes()))
+            current = extract(json.loads(path.read_bytes()), model)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             current = {"error": "snapshot_unavailable"}
         if current != previous or time.monotonic() - last >= 300:
@@ -80,11 +80,12 @@ def summarize(rows):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path)
-    parser.add_argument("--hours", type=int, choices=range(1,25), default=12)
+    parser.add_argument("--hours", type=int, choices=range(1,97), default=12)
+    parser.add_argument("--model", choices=("SaluteTV", "MiTV-MSSP1"), default="SaluteTV")
     parser.add_argument("--summary", action="store_true")
     args = parser.parse_args()
     if args.summary:
         with args.path.open() as f:
             summarize(json.loads(line) for line in f if line.strip())
     else:
-        observe(args.path, args.hours)
+        observe(args.path, args.hours, args.model)

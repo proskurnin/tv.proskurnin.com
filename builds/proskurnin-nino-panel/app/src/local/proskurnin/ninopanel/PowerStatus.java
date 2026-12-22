@@ -12,10 +12,11 @@ public final class PowerStatus extends ContentProvider {
         Context c=getContext();
         c.enforceCallingPermission("local.proskurnin.permission.REMOTE_AI","Signed launcher only");
         Bundle b=new Bundle();
-        if("ready".equals(method) && "local.proskurnin.preview".equals(getCallingPackage())
+        if(("ready".equals(method)||"powerTime".equals(method)) && "local.proskurnin.preview".equals(getCallingPackage())
                 && c.getSharedPreferences("setup",0).getBoolean("enabled",false)){
             long id=android.os.Binder.clearCallingIdentity();
-            try { b.putBoolean("ready",LocalPower.check(c,new TvKey(false),false)); }
+            try { if("powerTime".equals(method))b.putLong("time",LocalPower.powerTime(c));
+                  else b.putBoolean("ready",LocalPower.check(c,new TvKey(false),false)); }
             catch(Exception ignored){} finally {android.os.Binder.restoreCallingIdentity(id);}
         }
         return b;

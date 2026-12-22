@@ -27,6 +27,16 @@ public final class NinoPanelActivity extends Activity implements ServiceConnecti
         return available(c) && PanelSleep.prefs(c).getBoolean(KEEP,false);
     }
     static final String TIMER="nino_poweroff_minutes";
+    private static final String TEST="nino_next_sleep_test";
+    static int period(SharedPreferences prefs){
+        return PanelSleepPolicy.ninoPeriod(prefs.getInt(TIMER,0),prefs.getInt(TEST,0));
+    }
+    static void select(SharedPreferences prefs,int minutes){
+        SharedPreferences.Editor edit=prefs.edit();
+        if(PanelSleepPolicy.testPeriod(minutes))edit.putInt(TEST,minutes);
+        else edit.remove(TEST).putInt(TIMER,minutes);
+        edit.apply();
+    }
     static boolean ready(Context c){
         try{
             if(!available(c))return false;
@@ -46,8 +56,27 @@ public final class NinoPanelActivity extends Activity implements ServiceConnecti
                 && getSystemService(PowerManager.class).isInteractive()
                 && !getSystemService(AudioManager.class).isMusicActive();
     }
+    private boolean listening, pausing;
+    private final AudioManager.AudioPlaybackCallback audioChanges=new AudioManager.AudioPlaybackCallback(){
+        @Override public void onPlaybackConfigChanged(java.util.List<android.media.AudioPlaybackConfiguration> configs){
+            if(!listening || !bound || pausing || !hasWindowFocus() || picture()!=0 || !NinoPower.playing(NinoPanelActivity.this))return;
+            pausing=true;
+            if(!NinoPower.pause(NinoPanelActivity.this)){leave(null);return;}
+            main.postDelayed(()->{
+                pausing=false;
+                if(bound && NinoPower.playing(NinoPanelActivity.this))leave("Не удалось поставить на паузу");
+            },800);
+        }
+    };
     private final ContentObserver observer=new ContentObserver(main){
-        @Override public void onChange(boolean self){if(entered && picture()!=0)leave(null);}
+        @Override public void onChange(boolean self){if(entered && picture()!=0){
+            if(picture()==1 && hasWindowFocus() && getIntent().hasExtra("powerStart")){
+                try{startActivity(new Intent(NinoPanelActivity.this,MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));}
+                catch(RuntimeException unavailable){}
+            }
+            leave(null);
+        }}
     };
     private final Messenger replies=new Messenger(new Handler(Looper.getMainLooper(),msg->{
         if(!bound)return true;
@@ -58,8 +87,9 @@ public final class NinoPanelActivity extends Activity implements ServiceConnecti
         if(!entered){
             entered=true;
             deadline=PanelSleepPolicy.deadline(lastAck,minutes);
-            if(minutes==2 || minutes==5)PanelSleep.prefs(this).edit().remove(TIMER).apply();
+            if(PanelSleepPolicy.testPeriod(minutes))PanelSleep.prefs(this).edit().remove(TEST).apply();
             TvPresence.panelStart(this,lastAck,minutes);
+            NinoPower.entered(getIntent().getLongExtra("powerStart",-1));
             if(deadline>0)main.postDelayed(this::prepareOff,deadline-lastAck);
         }
         main.postDelayed(this::request,10000);
@@ -85,11 +115,17 @@ public final class NinoPanelActivity extends Activity implements ServiceConnecti
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         if(state!=null || !enabled(this) || picture()!=1){finish();return;}
-        minutes=PanelSleep.prefs(this).getInt(TIMER,0);
+        boolean fromPower=getIntent().hasExtra("powerStart");
+        if(fromPower){
+            if(!NinoPower.accept(getIntent().getLongExtra("powerStart",-1))){finish();return;}
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK));
+        }
+        minutes=period(PanelSleep.prefs(this));
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         TextView hint=new TextView(this);
         hint.setGravity(Gravity.CENTER);
         hint.setText("Сон с сетью · OK или «Назад» вернут изображение");
+        if(fromPower)hint.setText("");
         setContentView(hint);
         getContentResolver().registerContentObserver(Settings.Global.getUriFor(PanelSleep.PANEL),false,observer);
         registered=true;
@@ -99,9 +135,19 @@ public final class NinoPanelActivity extends Activity implements ServiceConnecti
         super.onWindowFocusChanged(focus);
         if(!registered || isFinishing())return;
         if(!focus){leave(null);return;}
-        if(bound)return;
+        bindWhenReady();
+    }
+    private void bindWhenReady(){
+        if(bound || !registered || isFinishing())return;
+        if(getIntent().hasExtra("powerStart")){
+            long delay=NinoPower.panelDelay(getIntent().getLongExtra("powerStart",-1));
+            if(delay<0){leave(null);return;}
+            if(delay>0){main.postDelayed(this::bindWhenReady,delay);return;}
+        }
         if(!safe()){leave("Поставьте воспроизведение на паузу");return;}
         try{
+            getSystemService(AudioManager.class).registerAudioPlaybackCallback(audioChanges,main);
+            listening=true;
             bound=bindService(new Intent().setClassName(HELPER,HELPER+".PanelService"),this,BIND_AUTO_CREATE);
         }catch(SecurityException denied){bound=false;}
         if(!bound)leave("Помощник панели недоступен");
@@ -127,6 +173,10 @@ public final class NinoPanelActivity extends Activity implements ServiceConnecti
     @Override public void onServiceDisconnected(ComponentName name){leave(null);}
     private void leave(String warning){
         main.removeCallbacksAndMessages(null);
+        if(listening){
+            listening=false;
+            getSystemService(AudioManager.class).unregisterAudioPlaybackCallback(audioChanges);
+        }
         if(registered){registered=false;getContentResolver().unregisterContentObserver(observer);}
         if(bound){bound=false;unbindService(this);}
         if(entered){entered=false;TvPresence.panelEnd();HomeKeyService.panelAwake();}

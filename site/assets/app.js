@@ -30,7 +30,7 @@
     moreSleep: "Set up network sleep",
     moreSound: "Set up sound",
     moreMenu: "How Home works",
-    newsLink: "What’s new in 1.74 ↓",
+    newsLink: "What’s new in 1.74.8 ↓",
     newsTitle: "What’s new on Sber and Xiaomi",
     newsMenu0: "Switching TVs",
     newsMenu1: "Find your way around",
@@ -62,7 +62,7 @@
     "stdKeys": "The assistant key opens film picks or voice chat. A custom Sber power menu is available.",
     "stdCPU": "If the TV feels slow, check processor usage on the home screen.",
     "uniHome": "Press Home to open Proskurnin. Hold it to return to Google recommendations.",
-    "uniKeys": "The Mi key opens movie picks or voice chat. The microphone and power keys keep their stock actions.",
+    "uniKeys": "Mi opens movie picks or voice chat. On Xiaomi 5925 with panel helper 1.2 or later, press Power for network standby when enabled, including 2- or 5-minute tests. The TV requests a pause if audio is playing. Hold Power for the Android menu.",
     "uniCPU": "You can check processor usage on the home screen here too. Xiaomi needs a separate helper to display it.",
 
     m1: 'Features', m2: 'Remote', m3: 'Releases', "m4": "Profiles", menu: 'Sections',

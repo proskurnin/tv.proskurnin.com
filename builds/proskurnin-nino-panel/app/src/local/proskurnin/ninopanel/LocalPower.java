@@ -27,23 +27,37 @@ final class LocalPower {
         + "[ \"$(settings get global power_picture_off)\" = 0 ] || exit 1; "
         + "exec /system/bin/reboot -p userrequested\0";
 
+    // Only the time of the latest transition, only if it was a Power sleep.
+    private static final String REASON = MODEL
+        + "test -x /system/bin/reboot || exit 1; "
+        + "logcat -b system --pid=\"$(pidof system_server)\" -d -v epoch -s PowerManagerService:I "
+        + "| grep -E ' I PowerManagerService: (Going to sleep|Waking up)' | tail -1 "
+        + "| grep -E ' I PowerManagerService: Going to sleep due to power button ' "
+        + "| awk '{print $1}'\0";
+
+    static synchronized long powerTime(Context c) throws Exception {
+        String value=transact(c,new TvKey(false),false,null,REASON);
+        if(!value.matches("[0-9]{10}[.][0-9]{3}"))return 0;
+        return Long.parseLong(value.replace(".",""));
+    }
+
     static boolean supported() {
         return "MiTV-MSSP1".equals(Build.MODEL) && "nino".equals(Build.DEVICE)
                 && "5925".equals(Build.VERSION.INCREMENTAL) && Build.VERSION.SDK_INT == 28;
     }
 
     static synchronized boolean check(Context c, TvKey key, boolean pair) throws Exception {
-        return transact(c,key,pair,null);
+        return "READY".equals(transact(c,key,pair,null,CHECK));
     }
 
     static boolean powerOff(Context c, java.util.function.BooleanSupplier valid) throws Exception {
-        return transact(c,new TvKey(false),false,java.util.Objects.requireNonNull(valid));
+        return "READY".equals(transact(c,new TvKey(false),false,java.util.Objects.requireNonNull(valid),OFF));
     }
 
-    private static synchronized boolean transact(Context c,TvKey key,boolean pair,
-            java.util.function.BooleanSupplier valid) throws Exception {
+    private static synchronized String transact(Context c,TvKey key,boolean pair,
+            java.util.function.BooleanSupplier valid,String command) throws Exception {
         if (!supported() || Settings.Global.getInt(c.getContentResolver(),
-                Settings.Global.ADB_ENABLED, 0) != 1) return false;
+                Settings.Global.ADB_ENABLED, 0) != 1) return "";
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1", 5555), 2000);
             socket.setSoTimeout(8000);
@@ -51,7 +65,7 @@ final class LocalPower {
             OutputStream out = socket.getOutputStream();
             send(out, CNXN, 0x01000000, 4096, "host::\0".getBytes(StandardCharsets.US_ASCII));
             Frame token = new Frame(in);
-            if (token.type != AUTH || token.a != 1) return false;
+            if (token.type != AUTH || token.a != 1) return "";
             send(out, AUTH, 2, 0, key.sign(token.data));
             Frame reply = new Frame(in);
             if (reply.type == AUTH && reply.a == 1 && pair) {
@@ -60,11 +74,11 @@ final class LocalPower {
                 reply = new Frame(in);
                 socket.setSoTimeout(8000);
             }
-            if (reply.type != CNXN) return false;
-            if (valid!=null && !valid.getAsBoolean()) return false;
-            send(out, OPEN, 1, 0, (valid==null?CHECK:OFF).getBytes(StandardCharsets.US_ASCII));
+            if (reply.type != CNXN) return "";
+            if (valid!=null && !valid.getAsBoolean()) return "";
+            send(out, OPEN, 1, 0, command.getBytes(StandardCharsets.US_ASCII));
             Frame ack = new Frame(in);
-            if (ack.type != OKAY || ack.b != 1 || ack.a == 0) return false;
+            if (ack.type != OKAY || ack.b != 1 || ack.a == 0) return "";
             if(valid!=null) {
                 // Keep the transport alive until the shell exits or Android stops adbd.
                 socket.setSoTimeout(12000);
@@ -72,13 +86,13 @@ final class LocalPower {
             StringBuilder result = new StringBuilder();
             for (int i = 0; i < 12; i++) {
                 Frame f = new Frame(in);
-                if (f.b != 1 || f.a != ack.a) return false;
-                if (f.type == CLSE) return result.toString().trim().equals("READY");
-                if (f.type != WRTE) return false;
+                if (f.b != 1 || f.a != ack.a) return "";
+                if (f.type == CLSE) return result.toString().trim();
+                if (f.type != WRTE) return "";
                 result.append(new String(f.data, StandardCharsets.US_ASCII));
                 send(out, OKAY, 1, f.a, new byte[0]);
             }
-            return false;
+            return "";
         }
     }
 

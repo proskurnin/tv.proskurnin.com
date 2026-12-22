@@ -25,29 +25,51 @@ public final class Restore extends BroadcastReceiver {
         c.getSystemService(AlarmManager.class).setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP,
                 deadline, alarm);
     }
+    private static PanelLease current;
+    private static PanelLease lease(Context c) {
+        if (current == null) current = new PanelLease(c.getFilesDir());
+        return current;
+    }
     static boolean hold(Context c, boolean begin) {
         long now = SystemClock.elapsedRealtime();
-        long until = prefs(c).getLong("until", 0);
         if (!supported() || !c.getSystemService(PowerManager.class).isInteractive()
-                || (begin ? until != 0 || panel(c) != 1 : until <= now || panel(c) != 0)) return false;
+                || panel(c) != (begin ? 1 : 0)) return false;
+        PanelLease owner = lease(c);
         long next = now + 30000;
+        if (begin) {
+            if (owner.owned() || prefs(c).getLong("until", 0) != 0) return false;
+            // Install the independent watchdog before taking ownership. No
+            // synchronous SharedPreferences flush on the display transition.
+            arm(c, next);
+            if (!owner.begin(next)) return false;
+            if (SystemClock.elapsedRealtime() - now >= 5000 || panel(c) != 1
+                    || !c.getSystemService(PowerManager.class).isInteractive()
+                    || c.getSystemService(android.media.AudioManager.class).isMusicActive()) return false;
+            boolean ok = Settings.Global.putInt(c.getContentResolver(), KEY, 0);
+            android.util.Log.i("NinoPanel", "Panel request ms=" + (SystemClock.elapsedRealtime()-now));
+            return ok;
+        }
+        if (!owner.renew(now, next)) return false;
         arm(c, next);
-        if (!prefs(c).edit().putLong("until", next).commit()) return false;
-        return !begin || Settings.Global.putInt(c.getContentResolver(), KEY, 0);
+        return true;
     }
     static void release(Context c) {
-        if (prefs(c).getLong("until", 0) == 0) return;
+        PanelLease owner = lease(c);
+        boolean legacy = prefs(c).getLong("until", 0) != 0;
+        if (!owner.owned() && !legacy) return;
         try {
             if (panel(c) == 0) Settings.Global.putInt(c.getContentResolver(), KEY, 1);
-            if (panel(c) == 1) {
-                prefs(c).edit().remove("until").commit();
+            if (panel(c) == 1 && owner.clear()) {
+                if (legacy) prefs(c).edit().remove("until").apply();
                 return;
             }
         } catch (RuntimeException ignored) {}
         arm(c, SystemClock.elapsedRealtime() + 30000);
     }
     @Override public void onReceive(Context c, Intent i) {
+        // A restarted process has no live owner. Its first alarm must restore
+        // the picture even if the previous process died during the transition.
         if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())
-                || SystemClock.elapsedRealtime() >= prefs(c).getLong("until", 0)) release(c);
+                || lease(c).expired(SystemClock.elapsedRealtime())) release(c);
     }
 }

@@ -41,7 +41,7 @@ final class PanelSleep {
             .menu(()->{
                 boolean on=nino?NinoPanelActivity.enabled(a):enabled(a);
                 boolean installed=nino?NinoPanelActivity.available(a):available(a);
-                String duration=ready[0]==null?"проверка…":ready[0]?period(p.getInt(timer,0)):"помощник недоступен";
+                String duration=ready[0]==null?"проверка…":ready[0]?period(nino?NinoPanelActivity.period(p):p.getInt(timer,0)):"помощник недоступен";
                 return new String[]{
                     on?"Сон с сетью сейчас":"Сон с сетью · как включить",
                     "Wi-Fi в режиме «Сон с сетью» — "+(!installed?"нужен помощник":on?"вкл":"выкл"),
@@ -64,12 +64,12 @@ final class PanelSleep {
                         .setNegativeButton("Назад",null).show();
                     return;
                 }
-                int minutes=p.getInt(timer,0);
+                int minutes=nino?NinoPanelActivity.period(p):p.getInt(timer,0);
                 if(minutes!=0 && !Boolean.TRUE.equals(ready[0])){
                     Toast.makeText(a,"Проверьте доступность таймера перед входом в сон",Toast.LENGTH_LONG).show();
                     return;
                 }
-                String wake=!nino && SberRemotePower.configured(a)?"Для выхода нажмите Power.":"Для выхода нажмите OK или «Назад».";
+                String wake=nino || SberRemotePower.configured(a)?"Для выхода нажмите Power.":"Для выхода нажмите OK или «Назад».";
                 new LauncherDialogs.Builder(a).setTitle("Сон с сетью")
                     .setMessage("Экран погаснет, Android и Wi-Fi продолжат работать. Расход энергии выше. "+wake+"\nПолное выключение — "+period(minutes))
                     .setNegativeButton("Отмена",null)
@@ -90,18 +90,22 @@ final class PanelSleep {
     }
     static String period(int minutes) {return LABELS[PanelSleepPolicy.index(minutes)];}
     static void choose(MainActivity a, SharedPreferences p,String key) {
+        boolean nino=NinoPanelActivity.TIMER.equals(key);
         new LauncherDialogs.Builder(a).setTitle("Полное выключение в режиме «Сон с сетью»")
                 .menu(()->LABELS, (d, i) -> {
                     if (i == 0) {
-                        p.edit().putInt(key, 0).apply();
+                        if(nino)NinoPanelActivity.select(p,0);else p.edit().putInt(key, 0).apply();
                         d.dismiss();
                         return;
                     }
                     new LauncherDialogs.Builder(a).setTitle("Выключение через " + LABELS[i])
-                            .setMessage("Срок считается от начала непрерывного сна с сетью. Пробуждение отменяет отсчёт. После полного выключения нажмите Power для загрузки с нуля.")
+                            .setMessage(nino && PanelSleepPolicy.testPeriod(PanelSleepPolicy.MINUTES[i])
+                                    ?"Для теста коротко нажмите Power. Таймер действует один раз. Повторное нажатие до конца срока отменит выключение. После выключения нажмите Power для загрузки."
+                                    :"Срок считается от начала непрерывного сна с сетью. Пробуждение отменяет отсчёт. После полного выключения нажмите Power для загрузки с нуля.")
                             .setNegativeButton("Отмена", null)
                             .setPositiveButton("Включить таймер", (dialog, which) -> {
-                                p.edit().putInt(key, PanelSleepPolicy.MINUTES[i]).apply();
+                                if(nino)NinoPanelActivity.select(p,PanelSleepPolicy.MINUTES[i]);
+                                else p.edit().putInt(key, PanelSleepPolicy.MINUTES[i]).apply();
                                 d.dismiss();
                             }).show();
                 }).setNegativeButton("Отмена", null).show();
